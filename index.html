@@ -154,6 +154,11 @@
     opacity: 0; transition: .2s; pointer-events: none; z-index: 9; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
   #toast.error { background: var(--danger); color: #fff; }
+.words { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }
+.words:empty { display: none; }
+.words .chip { margin-left: 0; opacity: 1; padding: 0 10px; font-size: 14px; }
+.addword { display: flex; gap: 8px; padding: 0 14px 14px; }
+.addword input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: transparent; color: inherit; font: inherit; }
 </style>
 </head>
 <body>
@@ -580,6 +585,20 @@ function customFlag(name, flag, value) {
   if (flag === 'delete' && !confirm(t(`Видалити команду «${name}»?`, `Delete the command «${name}»?`))) return;
   change({custom: {name, [flag]: value}}, null, 'moderation');
 }
+function actionSeg(name, value) {
+  return `<div class="card seg" style="margin-top:6px">${[['delete', t('🗑️ Видаляти', '🗑️ Delete')], ['warn', t('⚠️ + попередження', '⚠️ + a warning')]].map(([v, label]) =>
+    `<button class="${value === v ? 'on' : ''}" onclick="change({${name}: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>`;
+}
+function addWord(input) {
+  const word = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!word) return;
+  if (current.moderation.words.includes(word)) { input.value = ''; return; }
+  if (current.moderation.words.length >= 100) return alert(t('Не більше 100 слів', 'At most 100 words'));
+  change({words: [...current.moderation.words, word]}, null, 'moderation');
+}
+function removeWord(word) {
+  change({words: current.moderation.words.filter((w) => w !== word)}, null, 'moderation');
+}
 function logEvent(name, input) {
   const events = new Set(current.moderation.log_events);
   input.checked ? events.add(name) : events.delete(name);
@@ -609,8 +628,16 @@ function moderation(cid) {
     ${s.captcha ? `<div class="card seg" style="margin-top:6px">${[[false, t('🍕 Натисни емодзі', '🍕 Press the emoji')], [true, t('➕ Приклад 4 + 7', '➕ A sum 4 + 7')]].map(([v, label]) =>
       `<button class="${!!m.captcha_math === v ? 'on' : ''}" onclick="change({captcha_math: ${v}}, null, 'moderation')">${label}</button>`).join('')}</div>` : ''}
     <div style="margin-top:10px">${mcard(280, '🎣', t('Анти-скам', 'Anti-scam'), t('Фільтр інвайтів t.me/+, прихованих лінків і крипто-спаму', 'Filters t.me/+ invites, hidden links and crypto spam'), modSwitch('antiscam', m.antiscam, true))}</div>
-    <div style="margin-top:10px">${mcard(30, '🧂', t('Лайка', 'Swearing'), t('Видаляє матюки. «Сукня», «страхуйте» чи «х*й» не чіпає', 'Deletes swear words. Look-alike innocent words and «f*ck» are left alone'), modSwitch('profanity', m.profanity, true))}</div>
-    <div style="margin-top:10px">${mcard(340, '🤬', t('Слюр', 'Slurs'), t('Видаляє образи груп людей: гомофобні, етнічні, «хохли»', 'Deletes insults to groups of people'), modSwitch('slurs', m.slurs, true))}</div>
+    <div style="margin-top:10px">${mcard(30, '🧂', t('Лайка', 'Swearing'), t('Видаляє матюки, навіть сховані: «х*й», «х.у.й», «6лять». «Сукня» чи «страхуйте» не чіпає', 'Deletes swear words, hidden ones too: «f*ck», «sh1t», «f.u.c.k». Innocent look-alikes are left alone'), modSwitch('profanity', m.profanity, true))}</div>
+    ${m.profanity ? actionSeg('profanity_action', m.profanity_action) : ''}
+    <div style="margin-top:10px">${mcard(340, '🤬', t('Слюр', 'Slurs'), t('Видаляє образи груп людей: гомофобні, етнічні, «хохли». Сховані теж', 'Deletes insults to groups of people, hidden ones too'), modSwitch('slurs', m.slurs, true))}</div>
+    ${m.slurs ? actionSeg('slurs_action', m.slurs_action) : ''}
+    <div class="card" style="margin-top:10px">
+      <div class="mcard" style="--hue:10"><span class="mi">🚫</span><span class="txt"><b>${t('Заборонені слова', 'Stop words')}</b>
+        <small>${t('Свої слова для цього чату: повідомлення з ними видаляється. Ціле слово чи фраза', 'This chat’s own words: a message with one is deleted. A whole word or phrase')}</small></span></div>
+      <div class="words">${m.words.map((w) => `<button class="chip" onclick="removeWord(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
+      <form class="addword" onsubmit="addWord(this.word); return false"><input name="word" maxlength="64" placeholder="${t('Нове слово', 'New word')}" autocomplete="off"><button class="chip on">${t('Додати', 'Add')}</button></form>
+    </div>
     <div style="margin-top:10px">${mcard(190, '🧹', t('Службові', 'Service messages'), t('Прибирає системні повідомлення: вхід/вихід, закріплення', 'Removes system messages: joins/leaves, pins'), modSwitch('service', m.service, true))}</div>
     <h2>${t('Канал групи', 'The group’s channel')}</h2>
     ${mcard(200, '💬', t('Перший коментар', 'First comment'), m.has_first_comment ? t('Бот залишає вашу заготовку під кожним новим постом каналу', 'The bot leaves your saved text under every new channel post')
@@ -628,8 +655,8 @@ function moderation(cid) {
     </div>
     <h2>${t('Лоґ-канал', 'Log channel')}</h2>
     ${logCard(m)}
-    <p class="note">${t('Змінювати модерацію може адмін з правом «Видаляти повідомлення». Числа лімітів, стоп-слова й нічний режим — у <code>/groupbot</code> → «🛡️ Модерація».',
-      'Moderation is changed by an admin with «Delete messages». Limit numbers, stop words and night mode are in <code>/groupbot</code> → «🛡️ Moderation».')}</p>`);
+    <p class="note">${t('Змінювати модерацію може адмін з правом «Видаляти повідомлення». Числа лімітів і нічний режим — у <code>/groupbot</code> → «🛡️ Модерація».',
+      'Moderation is changed by an admin with «Delete messages». Limit numbers and night mode are in <code>/groupbot</code> → «🛡️ Moderation».')}</p>`);
 }
 
 // ── Reactions ──
