@@ -262,6 +262,7 @@ const ERRORS = {
   bad_reactions: () => t('Не більше 4 звичайних емодзі.', 'At most 4 ordinary emoji.'),
   needs_delete_right: () => t('Змінювати модерацію може адмін з правом «Видаляти повідомлення».', 'Moderation is changed by an admin with the «Delete messages» right.'),
   bot_needs_delete_right: () => t('Дайте боту право «Видаляти повідомлення».', 'Give the bot the «Delete messages» right.'),
+  no_welcome: () => t('Спершу збережіть вітання: /welcome у відповідь на заготовку.', 'Save the welcome first: /welcome in reply to it.'),
   no_first_comment: () => t('Спершу збережіть заготовку: /firstcomment у відповідь на неї.', 'Save the text first: /firstcomment in reply to it.'),
   language_not_ready: () => t('Мовна перевірка ще не готова: власнику треба оновити бота.', 'The language check is not ready yet: the owner needs to update the bot.'),
 };
@@ -646,6 +647,8 @@ function moderation(cid) {
         <small>${t('Слова, які адмін позначив «↩️ Хибне спрацювання»: у цьому чаті вони пропускаються', 'Words an admin marked «↩️ False positive»: they pass in this chat')}</small></span></div>
       <div class="words">${m.filter_allow.map((w) => `<button class="chip" onclick="removeAllowed(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
     </div>` : ''}
+    <div style="margin-top:10px">${mcard(30, '👋', t('Вітання новачків', 'Welcome message'), m.has_welcome ? t('Бот вітає кожного новачка вашою заготовкою (після капчі, якщо вона ввімкнена)', 'The bot greets every newcomer with your saved message (after the captcha when it is on)')
+      : t('Напишіть заготовку в групі й відповідайте на неї <code>/welcome</code>. <code>{name}</code> — ім’я новачка, <code>{group}</code> — назва групи, рядок <code>Назва | https://…</code> — кнопка', 'Write it in the group and answer it with <code>/welcome</code>. <code>{name}</code> is the newcomer, <code>{group}</code> the group, a line <code>Name | https://…</code> a button'), m.has_welcome ? modSwitch('welcome_on', m.welcome_on, true) : '')}</div>
     <div style="margin-top:10px">${mcard(190, '🧹', t('Службові', 'Service messages'), t('Прибирає системні повідомлення: вхід/вихід, закріплення', 'Removes system messages: joins/leaves, pins'), modSwitch('service', m.service, true))}</div>
     <h2>${t('Канал групи', 'The group’s channel')}</h2>
     ${mcard(200, '💬', t('Перший коментар', 'First comment'), m.has_first_comment ? t('Бот залишає вашу заготовку під кожним новим постом каналу', 'The bot leaves your saved text under every new channel post')
