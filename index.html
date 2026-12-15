@@ -596,6 +596,9 @@ function addWord(input) {
   if (current.moderation.words.length >= 100) return alert(t('Не більше 100 слів', 'At most 100 words'));
   change({words: [...current.moderation.words, word]}, null, 'moderation');
 }
+function removeAllowed(word) {
+  change({filter_allow: current.moderation.filter_allow.filter((w) => w !== word)}, null, 'moderation');
+}
 function removeWord(word) {
   change({words: current.moderation.words.filter((w) => w !== word)}, null, 'moderation');
 }
@@ -638,6 +641,11 @@ function moderation(cid) {
       <div class="words">${m.words.map((w) => `<button class="chip" onclick="removeWord(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
       <form class="addword" onsubmit="addWord(this.word); return false"><input name="word" maxlength="64" placeholder="${t('Нове слово', 'New word')}" autocomplete="off"><button class="chip on">${t('Додати', 'Add')}</button></form>
     </div>
+    ${m.filter_allow.length ? `<div class="card" style="margin-top:10px">
+      <div class="mcard" style="--hue:140"><span class="mi">✅</span><span class="txt"><b>${t('Винятки лайки й слюру', 'Swearing and slur exceptions')}</b>
+        <small>${t('Слова, які адмін позначив «↩️ Хибне спрацювання»: у цьому чаті вони пропускаються', 'Words an admin marked «↩️ False positive»: they pass in this chat')}</small></span></div>
+      <div class="words">${m.filter_allow.map((w) => `<button class="chip" onclick="removeAllowed(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
+    </div>` : ''}
     <div style="margin-top:10px">${mcard(190, '🧹', t('Службові', 'Service messages'), t('Прибирає системні повідомлення: вхід/вихід, закріплення', 'Removes system messages: joins/leaves, pins'), modSwitch('service', m.service, true))}</div>
     <h2>${t('Канал групи', 'The group’s channel')}</h2>
     ${mcard(200, '💬', t('Перший коментар', 'First comment'), m.has_first_comment ? t('Бот залишає вашу заготовку під кожним новим постом каналу', 'The bot leaves your saved text under every new channel post')
