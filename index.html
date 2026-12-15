@@ -255,17 +255,17 @@ async function call(path, body) {
   return data;
 }
 const ERRORS = {
-  unauthorized: () => t('Відкрий міні-апп заново з бота.', 'Open the Mini App again from the bot.'),
-  not_admin: () => t('Ти не адміністратор цієї групи.', 'You are not an admin of this group.'),
-  captcha_needs_ban_right: () => t('Для капчі дай боту право «Блокувати користувачів».', 'For the captcha, give the bot the «Ban users» right.'),
-  too_many_changes: () => t('Забагато змін за хвилину. Зачекай трохи.', 'Too many changes in a minute. Wait a little.'),
+  unauthorized: () => t('Відкрийте міні-апп заново з бота.', 'Open the Mini App again from the bot.'),
+  not_admin: () => t('Ви не адміністратор цієї групи.', 'You are not an admin of this group.'),
+  captcha_needs_ban_right: () => t('Для капчі дайте боту право «Блокувати користувачів».', 'For the captcha, give the bot the «Ban users» right.'),
+  too_many_changes: () => t('Забагато змін за хвилину. Зачекайте трохи.', 'Too many changes in a minute. Wait a little.'),
   bad_reactions: () => t('Не більше 4 звичайних емодзі.', 'At most 4 ordinary emoji.'),
   needs_delete_right: () => t('Змінювати модерацію може адмін з правом «Видаляти повідомлення».', 'Moderation is changed by an admin with the «Delete messages» right.'),
-  bot_needs_delete_right: () => t('Дай боту право «Видаляти повідомлення».', 'Give the bot the «Delete messages» right.'),
-  no_first_comment: () => t('Спершу збережи заготовку: /firstcomment у відповідь на неї.', 'Save the text first: /firstcomment in reply to it.'),
+  bot_needs_delete_right: () => t('Дайте боту право «Видаляти повідомлення».', 'Give the bot the «Delete messages» right.'),
+  no_first_comment: () => t('Спершу збережіть заготовку: /firstcomment у відповідь на неї.', 'Save the text first: /firstcomment in reply to it.'),
   language_not_ready: () => t('Мовна перевірка ще не готова: власнику треба оновити бота.', 'The language check is not ready yet: the owner needs to update the bot.'),
 };
-const errorText = (err) => (ERRORS[err.message] ? ERRORS[err.message]() : t('Не вдалося зберегти. Перевір інтернет і спробуй ще.', 'Could not save. Check the connection and try again.'));
+const errorText = (err) => (ERRORS[err.message] ? ERRORS[err.message]() : t('Не вдалося зберегти. Перевірте інтернет і спробуйте ще.', 'Could not save. Check the connection and try again.'));
 
 // ── Home ──
 function home() {
@@ -292,23 +292,23 @@ function openTg(url) { if (tg && tg.openTelegramLink) { tg.openTelegramLink(url)
 // ── Docs ──
 const DOCS = () => [
   ['🎬', t('Відео без водяних знаків', 'Videos without watermarks'), `
-    <p>${t('Надішли посилання боту в особисті або в групу, де він є, і отримаєш відео чи фото.', 'Send a link to the bot in private or in a group it is in, and get the video or photos.')}</p>
+    <p>${t('Надішліть посилання боту в особисті або в групу, де він є, і отримаєте відео чи фото.', 'Send a link to the bot in private or in a group it is in, and get the video or photos.')}</p>
     <ul><li>TikTok · Instagram · YouTube · Reddit · Pinterest</li>
     <li>${t('YouTube: на вибір відео або аудіо.', 'YouTube: video or audio, your choice.')}</li>
     <li>${t('Під відео: кнопка «🎵 Аудіо», щоб забрати звук.', 'Under a video: the «🎵 Audio» button to get the sound.')}</li>
     <li>${t('TikTok-галерея: бот питає «📷 Фото» чи «🎬 Відео» (слайдшоу).', 'TikTok photo post: the bot asks «📷 Photos» or «🎬 Video» (a slideshow).')}</li></ul>`],
   ['✍️', t('Інлайн у будь-якому чаті', 'Inline in any chat'), `
-    <p>${t(`Набери <code>${esc(BOT)}</code> і встав посилання в будь-якому чаті, навіть де бота нема. Обери «🎬 Відео» чи «🎵 Аудіо».`, `Type <code>${esc(BOT)}</code> and paste a link in any chat, even without the bot. Pick «🎬 Video» or «🎵 Audio».`)}</p>
-    <p>${t(`Пошук пісні: <code>${esc(BOT)} назва пісні</code>, і вибери трек зі списку.`, `Song search: <code>${esc(BOT)} song title</code>, then pick a track from the list.`)}</p>`],
+    <p>${t(`Набери <code>${esc(BOT)}</code> і вставте посилання в будь-якому чаті, навіть де бота нема. Оберіть «🎬 Відео» чи «🎵 Аудіо».`, `Type <code>${esc(BOT)}</code> and paste a link in any chat, even without the bot. Pick «🎬 Video» or «🎵 Audio».`)}</p>
+    <p>${t(`Пошук пісні: <code>${esc(BOT)} назва пісні</code>, і виберіть трек зі списку.`, `Song search: <code>${esc(BOT)} song title</code>, then pick a track from the list.`)}</p>`],
   ['🎵', t('Музика', 'Music'), `
     <p><code>/music ${t('Виконавець - Назва', 'Artist - Title')}</code> ${t('— трек з обкладинкою.', '— a track with its cover.')}</p>
     <p>${t('Або посилання на трек: YouTube Music (MP3 / M4A), SoundCloud, Spotify.', 'Or a track link: YouTube Music (MP3 / M4A), SoundCloud, Spotify.')}</p>
     <p>${t('Список треків (кожен з нового рядка) або плейлист YouTube Music прийде альбомом.', 'A list of tracks (one per line) or a YouTube Music playlist comes as an album.')}</p>`],
   ['🎧', 'Shazam', `
-    <p>${t('Дай відповідь <code>/shazam</code> або <code>/sh</code> на голосове, кружечок, відео чи аудіо з музикою.', 'Reply <code>/shazam</code> or <code>/sh</code> to a voice message, video message, video or audio with music.')}</p>
+    <p>${t('Дайте відповідь <code>/shazam</code> або <code>/sh</code> на голосове, кружечок, відео чи аудіо з музикою.', 'Reply <code>/shazam</code> or <code>/sh</code> to a voice message, video message, video or audio with music.')}</p>
     <p class="note" style="margin:0">${t('Потрібно хоча б 3 секунди чистої музики.', 'At least 3 seconds of clean music are needed.')}</p>`],
   ['📷', t('GIF і меми', 'GIFs and memes'), `
-    <p>${t('Дай відповідь командою на медіа:', 'Reply with the command to the media:')}</p>
+    <p>${t('Дайте відповідь командою на медіа:', 'Reply with the command to the media:')}</p>
     <ul><li><code>/g 1${t('Текст', 'Text')} 2${t('Текст', 'Text')}</code> — ${t('GIF з двома підписами', 'a GIF with two captions')}</li>
     <li><code>/m 1${t('Верх', 'Top')} 2${t('Низ', 'Bottom')}</code> — ${t('мем з фото', 'a meme from a photo')}</li>
     <li><code>/gif</code> ${t('в особистих — редактор', 'in private — the editor')}</li></ul>`],
@@ -316,14 +316,14 @@ const DOCS = () => [
     <ul><li><code>/q</code> ${t('у відповідь на повідомлення — стікер-цитата', 'in reply to a message — a quote sticker')}</li>
     <li><code>/qpack</code> — ${t('пак цитат чату', "the chat's quote pack")} · <code>/qrand</code> — ${t('випадкова', 'a random one')}</li>
     <li><code>/theme</code> — ${t('тема', 'the theme')} · <code>/qhelp</code> — ${t('усі команди цитат', 'all quote commands')}</li>
-    <li>${t('Перешли боту в особисті повідомлення з чату — він запропонує зробити з нього стікер.', 'Forward a chat message to the bot in private — it offers to make a sticker of it.')}</li></ul>`],
+    <li>${t('Перешліть боту в особисті повідомлення з чату — він запропонує зробити з нього стікер.', 'Forward a chat message to the bot in private — it offers to make a sticker of it.')}</li></ul>`],
   ['ℹ️', t('Інфо про TikTok', 'TikTok info'), `
-    <ul><li><code>/i ${t('посилання', 'link')}</code> — ${t('інфо про відео TikTok (додай <code>-full</code> для повної статистики, регіону, якості й звуку)', 'info about a TikTok video (add <code>-full</code> for full stats, region, quality and sound)')}</li>
+    <ul><li><code>/i ${t('посилання', 'link')}</code> — ${t('інфо про відео TikTok (додайте <code>-full</code> для повної статистики, регіону, якості й звуку)', 'info about a TikTok video (add <code>-full</code> for full stats, region, quality and sound)')}</li>
     <li><code>/i @${t('нік', 'nick')}</code> — ${t('профіль акаунта TikTok', 'a TikTok account profile')}</li></ul>`],
   ['👥', t('Бот у групі', 'The bot in a group'), `
     <ul><li>${t('Відео з посилань приходять самі. Фото-пости — коли допишеш до посилання', 'Videos from links come by themselves. Photo posts come when you add')} <code>${esc(BOT)}</code>${t('.', ' to the link.')}</li>
     <li>${t('Адміни: <code>/groupbot</code> у групі або «⚙️ Мої групи» тут.', 'Admins: <code>/groupbot</code> in the group or «⚙️ My groups» here.')}</li>
-    <li>${t('Щоб бот видаляв посилання й працювала капча, зроби його адміністратором.', 'To delete links and run the captcha, make the bot an admin.')}</li></ul>`],
+    <li>${t('Щоб бот видаляв посилання й працювала капча, зробіть його адміністратором.', 'To delete links and run the captcha, make the bot an admin.')}</li></ul>`],
   ['🌐', t('Мова', 'Language'), `<p>${t('Англійська чи українська: кнопки 🇬🇧/🇺🇦 у <code>/help</code>.', 'English or Ukrainian: the 🇬🇧/🇺🇦 buttons in <code>/help</code>.')}</p>`],
 ];
 // One command: its name, what to add («req» must, «opt» may), what it does, other names, an example.
@@ -382,7 +382,7 @@ const GROUP_DOCS = () => [
   ['📢', t('Канал і лоґи', 'Channel and logs'), `
     ${cmd('/firstcomment', [REPLY()], t('Заготовка (текст чи медіа) стане першим коментарем під кожним новим постом каналу. Рядок <code>Назва | https://…</code> — кнопка. <code>off</code> — вимкнути.', 'The saved text or media becomes the first comment under every new channel post. A line <code>Name | https://…</code> is a button. <code>off</code> turns it off.'), '!коментар')}
     ${cmd('/autounpin', [['req', 'on / off']], t('Відкріплює пости каналу, які Telegram закріплює в групі сам.', 'Unpins the channel posts Telegram pins in the group.'), '!автовідкріплення')}
-    ${cmd('/logchannel', [['req', '@канал']], t('Журнал модерації в канал або групу з гілками (кожному чату своя гілка). Бот і ти — адміни там. Які події писати — в міні-аппі. <code>off</code> — відключити.', 'The moderation journal in a channel or a group with topics (each chat its own topic). You and the bot are admins there. Which events — in the Mini App. <code>off</code> disconnects.'), '!лоґ')}`],
+    ${cmd('/logchannel', [['req', '@канал']], t('Журнал модерації в канал або групу з гілками (кожному чату своя гілка). Бот і Ви — адміни там. Які події писати — в міні-аппі. <code>off</code> — відключити.', 'The moderation journal in a channel or a group with topics (each chat its own topic). You and the bot are admins there. Which events — in the Mini App. <code>off</code> disconnects.'), '!лоґ')}`],
 ];
 function docs() {
   const all = [...DOCS(), ...GROUP_DOCS()];
@@ -391,7 +391,7 @@ function docs() {
       <nav class="docnav">${all.map(([icon, title], i) => `<a href="#doc${i}" onclick="event.preventDefault();document.getElementById('doc${i}').scrollIntoView({behavior:'smooth'})">${icon} ${title}</a>`).join('')}</nav></div>
     ${all.map(([icon, title, body], i) => `<section class="card doc" id="doc${i}"><h3>${icon} ${title}</h3>${body}</section>`).join('')}
     <div class="center muted" id="docnone" hidden>${t('Нічого не знайдено', 'Nothing found')}</div>
-    <p class="note">${t('Команди працюють і без міні-аппа: напиши <code>/help</code> у чаті з ботом.', 'Commands work without the Mini App too: send <code>/help</code> in the chat with the bot.')}</p>`);
+    <p class="note">${t('Команди працюють і без міні-аппа: напишіть <code>/help</code> у чаті з ботом.', 'Commands work without the Mini App too: send <code>/help</code> in the chat with the bot.')}</p>`);
   sideScroll(document.querySelector('.docnav'));
 }
 // The chip row: swipe on a phone; on a computer the mouse wheel and dragging scroll it sideways.
@@ -425,8 +425,8 @@ function docFilter(query) {
 }
 function nosettings() {
   render(`<div class="center">⚙️<br><br>${inTelegram
-    ? t('Налаштування груп тут ще не підключені. Поки користуйся <code>/groupbot</code> у групі.', 'Group settings are not connected here yet. For now use <code>/groupbot</code> in the group.')
-    : t('Відкрий цю сторінку з бота в Telegram, щоб змінювати налаштування груп.', 'Open this page from the bot in Telegram to change group settings.')}</div>`);
+    ? t('Налаштування груп тут ще не підключені. Поки користуйтеся <code>/groupbot</code> у групі.', 'Group settings are not connected here yet. For now use <code>/groupbot</code> in the group.')
+    : t('Відкрийте цю сторінку з бота в Telegram, щоб змінювати налаштування груп.', 'Open this page from the bot in Telegram to change group settings.')}</div>`);
 }
 
 // ── Groups ──
@@ -438,9 +438,9 @@ function groupRow(g) {
 function homeGroups() {
   const box = document.getElementById('home-groups');
   if (!box) return;
-  if (!myGroups) { box.innerHTML = `<div class="pad" style="display:flex;gap:10px;align-items:center;color:var(--hint)"><div class="spinner small"></div>${t('Шукаю твої групи…', 'Looking for your groups…')}</div>`; return; }
+  if (!myGroups) { box.innerHTML = `<div class="pad" style="display:flex;gap:10px;align-items:center;color:var(--hint)"><div class="spinner small"></div>${t('Шукаю Ваші групи…', 'Looking for your groups…')}</div>`; return; }
   box.innerHTML = myGroups.length ? myGroups.map(groupRow).join('')
-    : `<div class="pad muted">${t('Тут з’являться групи, де ти адмін і є бот. Додай бота в групу кнопкою вище.', 'Groups where you are an admin and the bot is in show up here. Add the bot to a group with the button above.')}</div>`;
+    : `<div class="pad muted">${t('Тут з’являться групи, де Ви адмін і є бот. Додайте бота в групу кнопкою вище.', 'Groups where you are an admin and the bot is in show up here. Add the bot to a group with the button above.')}</div>`;
   loadAvatars();
 }
 async function loadHomeGroups() {
@@ -457,8 +457,8 @@ async function groups() {
   myGroups = list;
   render(`<h2 style="margin-top:4px">⚙️ ${t('Мої групи', 'My groups')}</h2>
     ${list.length ? `<div class="card">${list.map(groupRow).join('')}</div>
-      <p class="note">${t('Тут групи, де ти адмін і де є бот.', 'Groups where you are an admin and the bot is in.')}</p>`
-    : `<div class="card pad">${t('Груп поки немає. Додай бота в групу, де ти адмін, і напиши там <code>/groupbot</code>.', 'No groups yet. Add the bot to a group where you are an admin and send <code>/groupbot</code> there.')}</div>`}`);
+      <p class="note">${t('Тут групи, де Ви адмін і де є бот.', 'Groups where you are an admin and the bot is in.')}</p>`
+    : `<div class="card pad">${t('Груп поки немає. Додайте бота в групу, де Ви адмін, і напишіть там <code>/groupbot</code>.', 'No groups yet. Add the bot to a group where you are an admin and send <code>/groupbot</code> there.')}</div>`}`);
 }
 
 let current = null;   // the open group's state from the API
@@ -514,7 +514,7 @@ async function group(cid) {
     : `<div class="card pad gap" style="margin-top:10px"><span class="muted">${t('Медіа вимкнено: бот не завантажує відео й фото за посиланнями в цій групі.', 'Media off: the bot does not download videos and photos from links in this group.')}</span></div>`}
     <h2>${t('Захист та модерація', 'Protection and moderation')}</h2>
     <div class="card"><button class="row" onclick="go('moderation', ${cid})"><span class="ico">🛡️</span><span class="txt">${t('Модерація', 'Moderation')}<small>${esc(moderationSummary())}</small></span><span class="chev">›</span></button></div>
-    <p class="note">${t('Зміни зберігаються одразу. Те саме є в <code>/groupbot</code> у групі.', 'Changes save at once. The same is in <code>/groupbot</code> in the group.')}</p>`);
+    <p class="note">${t('Змініть зберігаються одразу. Те саме є в <code>/groupbot</code> у групі.', 'Changes save at once. The same is in <code>/groupbot</code> in the group.')}</p>`);
 }
 function preview() {
   const s = current.settings, icons = s.cap_emoji;
@@ -533,7 +533,7 @@ async function change(changes, input, kind) {
     const data = await call('/api/group?id=' + current.id, { [kind || 'changes']: changes });
     current = data;
     const needsRight = (data.notes || []).includes('links_need_delete_right');
-    if (needsRight) toast(t('Збережено. Дай боту право «Видаляти повідомлення».', 'Saved. Give the bot «Delete messages».'), true);
+    if (needsRight) toast(t('Збережено. Дайте боту право «Видаляти повідомлення».', 'Saved. Give the bot «Delete messages».'), true);
     else toast('✓ ' + t('Збережено', 'Saved'));
     try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
   } catch (err) {
@@ -572,7 +572,7 @@ const LOG_EVENTS = () => [['moderation', '👮', t('Дії адміністра�
 function logCard(m) {
   if (!m.log_connected) {
     return `<div class="card pad gap"><b>📢 ${t('Не підключено', 'Not connected')}</b>
-      <span class="muted">${t('Додай бота адміном у канал (з правом публікувати), а в групі напиши <code>/logchannel @канал</code>. Або перешли в групу пост із каналу й відповідай на нього <code>/logchannel</code>. Підійде й група з гілками: для кожного чату буде своя гілка.',
+      <span class="muted">${t('Додайте бота адміном у канал (з правом публікувати), а в групі напишіть <code>/logchannel @канал</code>. Або перешліть в групу пост із каналу й відповідайте на нього <code>/logchannel</code>. Підійде й група з гілками: для кожного чату буде своя гілка.',
         'Add the bot to the channel as an admin who can post, then write <code>/logchannel @channel</code> in the group. Or forward a post from the channel into the group and answer it with <code>/logchannel</code>. A group with topics works too: each chat gets its own topic.')}</span></div>`;
   }
   const on = new Set(m.log_events);
@@ -628,7 +628,7 @@ function moderation(cid) {
       <div class="seg seg3" style="padding-top:0">${modes.map(([v, label]) => `<button class="${m.ru === v ? 'on' : ''}" ${!m.language_ready && v !== 'off' ? 'disabled' : ''} onclick="change({ru: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>
     </div>
     <div style="margin-top:10px">${mcard(40, '🧩', t('Капча', 'Captcha'), t('Новачок у м’юті, доки не пройде. Помилка чи 3 хв мовчання — кік. Боту потрібне право «Блокувати»', 'A newcomer is muted until they pass. A wrong answer or 3 min of silence — a kick. The bot needs «Ban users»'), modSwitch('captcha', s.captcha))}</div>
-    ${s.captcha ? `<div class="card seg" style="margin-top:6px">${[[false, t('🍕 Натисни емодзі', '🍕 Press the emoji')], [true, t('➕ Приклад 4 + 7', '➕ A sum 4 + 7')]].map(([v, label]) =>
+    ${s.captcha ? `<div class="card seg" style="margin-top:6px">${[[false, t('🍕 Натисніть емодзі', '🍕 Press the emoji')], [true, t('➕ Приклад 4 + 7', '➕ A sum 4 + 7')]].map(([v, label]) =>
       `<button class="${!!m.captcha_math === v ? 'on' : ''}" onclick="change({captcha_math: ${v}}, null, 'moderation')">${label}</button>`).join('')}</div>` : ''}
     <div style="margin-top:10px">${mcard(280, '🎣', t('Анти-скам', 'Anti-scam'), t('Фільтр інвайтів t.me/+, прихованих лінків і крипто-спаму', 'Filters t.me/+ invites, hidden links and crypto spam'), modSwitch('antiscam', m.antiscam, true))}</div>
     <div style="margin-top:10px">${mcard(30, '🧂', t('Лайка', 'Swearing'), t('Видаляє матюки, навіть сховані: «х*й», «х.у.й», «6лять». «Сукня» чи «страхуйте» не чіпає', 'Deletes swear words, hidden ones too: «f*ck», «sh1t», «f.u.c.k». Innocent look-alikes are left alone'), modSwitch('profanity', m.profanity, true))}</div>
@@ -649,13 +649,13 @@ function moderation(cid) {
     <div style="margin-top:10px">${mcard(190, '🧹', t('Службові', 'Service messages'), t('Прибирає системні повідомлення: вхід/вихід, закріплення', 'Removes system messages: joins/leaves, pins'), modSwitch('service', m.service, true))}</div>
     <h2>${t('Канал групи', 'The group’s channel')}</h2>
     ${mcard(200, '💬', t('Перший коментар', 'First comment'), m.has_first_comment ? t('Бот залишає вашу заготовку під кожним новим постом каналу', 'The bot leaves your saved text under every new channel post')
-      : t('Напиши заготовку в групі й відповідай на неї <code>/firstcomment</code>', 'Write it in the group and answer it with <code>/firstcomment</code>'), m.has_first_comment ? modSwitch('first_comment_on', m.first_comment_on, true) : '')}
+      : t('Напишіть заготовку в групі й відповідайте на неї <code>/firstcomment</code>', 'Write it in the group and answer it with <code>/firstcomment</code>'), m.has_first_comment ? modSwitch('first_comment_on', m.first_comment_on, true) : '')}
     <div style="margin-top:10px">${mcard(50, '📌', t('Автовідкріплення', 'Auto-unpin'), t('Відкріплює пости каналу, які Telegram закріплює в групі сам. Боту потрібне право закріплювати', 'Unpins the channel posts Telegram pins in the group. The bot needs «Pin messages»'), modSwitch('autounpin', m.autounpin, true))}</div>
     <h2>${t('Чат', 'Chat')}</h2>
     ${mcard(260, '📣', '@everyone', t('Адмін пише <code>@all текст</code> — бот відмічає всіх, хто писав у групі (до 500 учасників). Бот зберігає лише ID; /out — не відмічати мене', 'An admin writes <code>@all text</code> and the bot mentions everyone who wrote here (groups up to 500). Only IDs are kept; /out opts out'), modSwitch('everyone', m.everyone, true))}
     <div class="card" style="margin-top:10px">
       <div class="mcard" style="--hue:100"><span class="mi">✍️</span><span class="txt"><b>${t('Власні команди', 'Own commands')}</b>
-        <small>${t('Відповідай на повідомлення <code>/create назва</code> — і «назва» надсилатиме його. 👮 — лише адміни, 🔎 — будь-де в повідомленні', 'Answer a message with <code>/create name</code> and «name» sends it. 👮 — admins only, 🔎 — anywhere in a message')}</small></span></div>
+        <small>${t('Відповідайте на повідомлення <code>/create назва</code> — і «назва» надсилатиме його. 👮 — лише адміни, 🔎 — будь-де в повідомленні', 'Answer a message with <code>/create name</code> and «name» sends it. 👮 — admins only, 🔎 — anywhere in a message')}</small></span></div>
       ${m.custom.map((c) => `<div class="row"><span class="ico">${KIND_ICON[c.type] || '💬'}</span><span class="txt"><code>${esc(c.name)}</code></span>
         <button class="chip ${c.admin_only ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'admin_only', ${!c.admin_only})">👮</button>
         <button class="chip ${c.anywhere ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'anywhere', ${!c.anywhere})">🔎</button>
@@ -679,7 +679,7 @@ function reactions(cid) {
 function pickEmoji(emoji) {
   const shown = [...current.settings.reactions];
   if (shown.includes(emoji)) shown.splice(shown.indexOf(emoji), 1);
-  else if (shown.length >= current.max_reactions) { haptic('error'); return toast(t('Спершу прибери одне.', 'Remove one first.'), true); }
+  else if (shown.length >= current.max_reactions) { haptic('error'); return toast(t('Спершу приберіть одне.', 'Remove one first.'), true); }
   else shown.push(emoji);
   change({ reactions: shown });
 }
