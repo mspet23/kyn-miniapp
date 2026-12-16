@@ -174,15 +174,33 @@ const CFG = Object.assign({ api: '', bot: 'kynmedia_bot' }, window.KYN || {});
 const API = (new URLSearchParams(location.search).get('api') || CFG.api || '').replace(/\/+$/, '');
 if (inTelegram) { document.documentElement.classList.add('tg'); tg.ready(); tg.expand(); }
 
-// ── Language: the one chosen in the bot (?lang= or «_en» in startapp), else the last one picked here,
-// else Ukrainian for Ukrainian Telegram and English otherwise; the button switches it ──
+// ── Language: the one chosen in the bot (?lang= or «_<code>» in startapp), else the last one picked here,
+// else the Telegram app's language when there is a file for it, else English; the button goes to the next one.
+// Texts: locales/<code>.json next to this page (the webapp.* keys of the bot's locales/*.json, written by
+// scripts/export_miniapp_locales.py), with the bot's fallback: the language → Ukrainian → English → the key ──
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const fromBot = (new URLSearchParams(location.search).get('lang') ||
-  ((((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '').match(/_(uk|en)$/) || [])[1]) || '');
-let lang = (fromBot === 'uk' || fromBot === 'en') ? fromBot : (store.get('kyn-lang') ||
-  (((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || '').startsWith('uk') ? 'uk' : 'en'));
-if (fromBot === lang) store.set('kyn-lang', lang);
-const t = (uk, en) => (lang === 'uk' ? uk : en);
+  ((((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '').match(/_([a-z]{2,3})$/) || [])[1]) || '');
+let LANGS = ['en', 'uk'];
+const TEXTS = {};
+let lang = 'en';
+async function loadTexts() {
+  const get = async (name) => (await fetch(`locales/${name}.json`, { cache: 'no-cache' })).json();
+  try { const list = await get('languages'); if (Array.isArray(list) && list.length) LANGS = list; } catch (e) {}
+  await Promise.all(LANGS.map(async (code) => { try { TEXTS[code] = await get(code); } catch (e) { TEXTS[code] = {}; } }));
+  const app = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || '').toLowerCase().split('-')[0];
+  const saved = store.get('kyn-lang');
+  lang = LANGS.includes(fromBot) ? fromBot : (LANGS.includes(saved) ? saved : (LANGS.includes(app) ? app : 'en'));
+  if (fromBot === lang) store.set('kyn-lang', lang);
+  document.documentElement.lang = lang;
+}
+function t(key, values) {
+  const text = [lang, 'uk', 'en'].map((code) => TEXTS[code] && TEXTS[code][key]).find((v) => typeof v === 'string');
+  if (text === undefined) return key;
+  return values ? text.replace(/\{(\w+)\}/g, (m, name) => (name in values ? String(values[name]) : m)) : text;
+}
+const nextLang = () => LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
+const langText = (code, key) => (TEXTS[code] && TEXTS[code][key]) || code.toUpperCase();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BOT = '@' + CFG.bot;
 
@@ -256,18 +274,18 @@ async function call(path, body) {
   return data;
 }
 const ERRORS = {
-  unauthorized: () => t('Відкрийте міні-апп заново з бота.', 'Open the Mini App again from the bot.'),
-  not_admin: () => t('Ви не адміністратор цієї групи.', 'You are not an admin of this group.'),
-  captcha_needs_ban_right: () => t('Для капчі дайте боту право «Блокувати користувачів».', 'For the captcha, give the bot the «Ban users» right.'),
-  too_many_changes: () => t('Забагато змін за хвилину. Зачекайте трохи.', 'Too many changes in a minute. Wait a little.'),
-  bad_reactions: () => t('Не більше 4 звичайних емодзі.', 'At most 4 ordinary emoji.'),
-  needs_delete_right: () => t('Змінювати модерацію може адмін з правом «Видаляти повідомлення».', 'Moderation is changed by an admin with the «Delete messages» right.'),
-  bot_needs_delete_right: () => t('Дайте боту право «Видаляти повідомлення».', 'Give the bot the «Delete messages» right.'),
-  no_welcome: () => t('Спершу збережіть вітання: /welcome у відповідь на заготовку.', 'Save the welcome first: /welcome in reply to it.'),
-  no_first_comment: () => t('Спершу збережіть заготовку: /firstcomment у відповідь на неї.', 'Save the text first: /firstcomment in reply to it.'),
-  language_not_ready: () => t('Мовна перевірка ще не готова: власнику треба оновити бота.', 'The language check is not ready yet: the owner needs to update the bot.'),
+  unauthorized: () => t('webapp.open_mini_app_again_from'),
+  not_admin: () => t('webapp.you_are_not_admin_of'),
+  captcha_needs_ban_right: () => t('webapp.for_captcha_give_bot_ban'),
+  too_many_changes: () => t('webapp.too_many_changes_in_minute'),
+  bad_reactions: () => t('webapp.at_most_4_ordinary_emoji'),
+  needs_delete_right: () => t('webapp.moderation_is_changed_by_admin'),
+  bot_needs_delete_right: () => t('webapp.give_bot_delete_messages_right'),
+  no_welcome: () => t('webapp.save_welcome_first_welcome_in'),
+  no_first_comment: () => t('webapp.save_text_first_firstcomment_in'),
+  language_not_ready: () => t('webapp.language_check_is_not_ready'),
 };
-const errorText = (err) => (ERRORS[err.message] ? ERRORS[err.message]() : t('Не вдалося зберегти. Перевірте інтернет і спробуйте ще.', 'Could not save. Check the connection and try again.'));
+const errorText = (err) => (ERRORS[err.message] ? ERRORS[err.message]() : t('webapp.could_not_save_check_connection'));
 
 // ── Home ──
 function home() {
@@ -276,124 +294,124 @@ function home() {
     <header>
       <div class="logo">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div>
       <div><h1>KYN Media</h1><p>${esc(BOT)}</p></div>
-      <button class="lang" onclick="switchLang()">${lang === 'uk' ? 'EN' : 'UA'}</button>
+      <button class="lang" onclick="switchLang()">${esc(langText(nextLang(), 'webapp.lang_short'))}</button>
     </header>
     <div class="tiles">
-      <button class="tile" style="--hue:212" onclick="go('docs')"><span class="big">📖</span><b>${t('Як користуватись', 'How to use')}</b><small>${t('Усі функції й команди', 'Every feature and command')}</small></button>
-      <button class="tile" style="--hue:150" onclick="${settingsOn ? "go('groups')" : "go('nosettings')"}"><span class="big">⚙️</span><b>${t('Мої групи', 'My groups')}</b><small>${t('Налаштування для адмінів', 'Settings for admins')}</small></button>
+      <button class="tile" style="--hue:212" onclick="go('docs')"><span class="big">📖</span><b>${t('webapp.how_to_use')}</b><small>${t('webapp.every_feature_and_command')}</small></button>
+      <button class="tile" style="--hue:150" onclick="${settingsOn ? "go('groups')" : "go('nosettings')"}"><span class="big">⚙️</span><b>${t('webapp.my_groups')}</b><small>${t('webapp.settings_for_admins')}</small></button>
       <a class="tile wide" style="--hue:280" href="https://t.me/${esc(CFG.bot)}?startgroup=add&admin=delete_messages+restrict_members+pin_messages+invite_users" onclick="return openTg(this.href)">
-        <b>➕ ${t('Додати бота в групу', 'Add the bot to a group')}</b><small>${t('Відео з посилань у групі приходитимуть самі', 'Videos from links in the group will come by themselves')}</small></a>
+        <b>➕ ${t('webapp.add_bot_to_group')}</b><small>${t('webapp.videos_from_links_in_group')}</small></a>
     </div>
-    ${settingsOn ? `<h2>👥 ${t('Мої групи', 'My groups')}</h2><div class="card" id="home-groups"></div>` : ''}
-    <p class="note">${t('Усе можна робити й звичайними командами в чаті з ботом: міні-апп лише зручніший.', 'Everything also works with plain commands in the chat: the Mini App is just handier.')}</p>`);
+    ${settingsOn ? `<h2>👥 ${t('webapp.my_groups')}</h2><div class="card" id="home-groups"></div>` : ''}
+    <p class="note">${t('webapp.everything_also_works_with_plain')}</p>`);
   if (settingsOn) loadHomeGroups();
 }
-function switchLang() { lang = lang === 'uk' ? 'en' : 'uk'; store.set('kyn-lang', lang); document.documentElement.lang = lang; show(); }
+function switchLang() { lang = nextLang(); store.set('kyn-lang', lang); document.documentElement.lang = lang; show(); }
 function openTg(url) { if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return false; } return true; }
 
 // ── Docs ──
 const DOCS = () => [
-  ['🎬', t('Відео без водяних знаків', 'Videos without watermarks'), `
-    <p>${t('Надішліть посилання боту в особисті або в групу, де він є, і отримаєте відео чи фото.', 'Send a link to the bot in private or in a group it is in, and get the video or photos.')}</p>
+  ['🎬', t('webapp.videos_without_watermarks'), `
+    <p>${t('webapp.send_link_to_bot_in')}</p>
     <ul><li>TikTok · Instagram · YouTube · Reddit · Pinterest</li>
-    <li>${t('YouTube: на вибір відео або аудіо.', 'YouTube: video or audio, your choice.')}</li>
-    <li>${t('Під відео: кнопка «🎵 Аудіо», щоб забрати звук.', 'Under a video: the «🎵 Audio» button to get the sound.')}</li>
-    <li>${t('TikTok-галерея: бот питає «📷 Фото» чи «🎬 Відео» (слайдшоу).', 'TikTok photo post: the bot asks «📷 Photos» or «🎬 Video» (a slideshow).')}</li></ul>`],
-  ['✍️', t('Інлайн у будь-якому чаті', 'Inline in any chat'), `
-    <p>${t(`Набери <code>${esc(BOT)}</code> і вставте посилання в будь-якому чаті, навіть де бота нема. Оберіть «🎬 Відео» чи «🎵 Аудіо».`, `Type <code>${esc(BOT)}</code> and paste a link in any chat, even without the bot. Pick «🎬 Video» or «🎵 Audio».`)}</p>
-    <p>${t(`Пошук пісні: <code>${esc(BOT)} назва пісні</code>, і виберіть трек зі списку.`, `Song search: <code>${esc(BOT)} song title</code>, then pick a track from the list.`)}</p>`],
-  ['🎵', t('Музика', 'Music'), `
-    <p><code>/music ${t('Виконавець - Назва', 'Artist - Title')}</code> ${t('— трек з обкладинкою.', '— a track with its cover.')}</p>
-    <p>${t('Або посилання на трек: YouTube Music (MP3 / M4A), SoundCloud, Spotify.', 'Or a track link: YouTube Music (MP3 / M4A), SoundCloud, Spotify.')}</p>
-    <p>${t('Список треків (кожен з нового рядка) або плейлист YouTube Music прийде альбомом.', 'A list of tracks (one per line) or a YouTube Music playlist comes as an album.')}</p>`],
+    <li>${t('webapp.youtube_video_or_audio_your')}</li>
+    <li>${t('webapp.under_video_audio_button_to')}</li>
+    <li>${t('webapp.tiktok_photo_post_bot_asks')}</li></ul>`],
+  ['✍️', t('webapp.inline_in_any_chat'), `
+    <p>${t('webapp.type_and_paste_link_in', { BOT: esc(BOT) })}</p>
+    <p>${t('webapp.song_search_song_title_then', { BOT: esc(BOT) })}</p>`],
+  ['🎵', t('webapp.music'), `
+    <p><code>/music ${t('webapp.artist_title')}</code> ${t('webapp.track_with_its_cover')}</p>
+    <p>${t('webapp.or_track_link_youtube_music')}</p>
+    <p>${t('webapp.list_of_tracks_one_per')}</p>`],
   ['🎧', 'Shazam', `
-    <p>${t('Дайте відповідь <code>/shazam</code> або <code>/sh</code> на голосове, кружечок, відео чи аудіо з музикою.', 'Reply <code>/shazam</code> or <code>/sh</code> to a voice message, video message, video or audio with music.')}</p>
-    <p class="note" style="margin:0">${t('Потрібно хоча б 3 секунди чистої музики.', 'At least 3 seconds of clean music are needed.')}</p>`],
-  ['📷', t('GIF і меми', 'GIFs and memes'), `
-    <p>${t('Дайте відповідь командою на медіа:', 'Reply with the command to the media:')}</p>
-    <ul><li><code>/g 1${t('Текст', 'Text')} 2${t('Текст', 'Text')}</code> — ${t('GIF з двома підписами', 'a GIF with two captions')}</li>
-    <li><code>/m 1${t('Верх', 'Top')} 2${t('Низ', 'Bottom')}</code> — ${t('мем з фото', 'a meme from a photo')}</li>
-    <li><code>/gif</code> ${t('в особистих — редактор', 'in private — the editor')}</li></ul>`],
-  ['💬', t('Стікери-цитати', 'Quote stickers'), `
-    <ul><li><code>/q</code> ${t('у відповідь на повідомлення — стікер-цитата', 'in reply to a message — a quote sticker')}</li>
-    <li><code>/qpack</code> — ${t('пак цитат чату', "the chat's quote pack")} · <code>/qrand</code> — ${t('випадкова', 'a random one')}</li>
-    <li><code>/theme</code> — ${t('тема', 'the theme')} · <code>/qhelp</code> — ${t('усі команди цитат', 'all quote commands')}</li>
-    <li>${t('Перешліть боту в особисті повідомлення з чату — він запропонує зробити з нього стікер.', 'Forward a chat message to the bot in private — it offers to make a sticker of it.')}</li></ul>`],
-  ['ℹ️', t('Інфо про TikTok', 'TikTok info'), `
-    <ul><li><code>/i ${t('посилання', 'link')}</code> — ${t('інфо про відео TikTok (додайте <code>-full</code> для повної статистики, регіону, якості й звуку)', 'info about a TikTok video (add <code>-full</code> for full stats, region, quality and sound)')}</li>
-    <li><code>/i @${t('нік', 'nick')}</code> — ${t('профіль акаунта TikTok', 'a TikTok account profile')}</li></ul>`],
-  ['👥', t('Бот у групі', 'The bot in a group'), `
-    <ul><li>${t('Відео з посилань приходять самі. Фото-пости — коли допишеш до посилання', 'Videos from links come by themselves. Photo posts come when you add')} <code>${esc(BOT)}</code>${t('.', ' to the link.')}</li>
-    <li>${t('Адміни: <code>/groupbot</code> у групі або «⚙️ Мої групи» тут.', 'Admins: <code>/groupbot</code> in the group or «⚙️ My groups» here.')}</li>
-    <li>${t('Щоб бот видаляв посилання й працювала капча, зробіть його адміністратором.', 'To delete links and run the captcha, make the bot an admin.')}</li></ul>`],
-  ['🌐', t('Мова', 'Language'), `<p>${t('Англійська чи українська: кнопки 🇬🇧/🇺🇦 у <code>/help</code>.', 'English or Ukrainian: the 🇬🇧/🇺🇦 buttons in <code>/help</code>.')}</p>`],
+    <p>${t('webapp.reply_shazam_or_sh_to')}</p>
+    <p class="note" style="margin:0">${t('webapp.at_least_3_seconds_of')}</p>`],
+  ['📷', t('webapp.gifs_and_memes'), `
+    <p>${t('webapp.reply_with_command_to_media')}</p>
+    <ul><li><code>/g 1${t('webapp.text')} 2${t('webapp.text')}</code> — ${t('webapp.gif_with_two_captions')}</li>
+    <li><code>/m 1${t('webapp.top')} 2${t('webapp.bottom')}</code> — ${t('webapp.meme_from_photo')}</li>
+    <li><code>/gif</code> ${t('webapp.in_private_editor')}</li></ul>`],
+  ['💬', t('webapp.quote_stickers'), `
+    <ul><li><code>/q</code> ${t('webapp.in_reply_to_message_quote')}</li>
+    <li><code>/qpack</code> — ${t('webapp.chats_quote_pack')} · <code>/qrand</code> — ${t('webapp.random_one')}</li>
+    <li><code>/theme</code> — ${t('webapp.theme')} · <code>/qhelp</code> — ${t('webapp.all_quote_commands')}</li>
+    <li>${t('webapp.forward_chat_message_to_bot')}</li></ul>`],
+  ['ℹ️', t('webapp.tiktok_info'), `
+    <ul><li><code>/i ${t('webapp.link')}</code> — ${t('webapp.info_about_tiktok_video_add')}</li>
+    <li><code>/i @${t('webapp.nick')}</code> — ${t('webapp.tiktok_account_profile')}</li></ul>`],
+  ['👥', t('webapp.bot_in_group'), `
+    <ul><li>${t('webapp.videos_from_links_come_by')} <code>${esc(BOT)}</code>${t('webapp.to_link')}</li>
+    <li>${t('webapp.admins_groupbot_in_group_or')}</li>
+    <li>${t('webapp.to_delete_links_and_run')}</li></ul>`],
+  ['🌐', t('webapp.language'), `<p>${t('webapp.english_or_ukrainian_buttons_in')}</p>`],
 ];
 // One command: its name, what to add («req» must, «opt» may), what it does, other names, an example.
 function cmd(name, args, what, aliases, example) {
   const tags = (args || []).map(([kind, label]) => `<span class="arg ${kind}">${label}</span>`).join('');
   return `<div class="cmd"><span class="name">${name}</span>${tags}<div>${what}</div>`
-    + (aliases ? `<span class="alias">${t('Аналоги', 'Also')}: ${aliases}</span>` : '')
-    + (example ? `<span class="ex">${t('Приклад', 'Example')}: <code>${example}</code></span>` : '') + '</div>';
+    + (aliases ? `<span class="alias">${t('webapp.also')}: ${aliases}</span>` : '')
+    + (example ? `<span class="ex">${t('webapp.example')}: <code>${example}</code></span>` : '') + '</div>';
 }
-const WHO = () => ['req', t('кого', 'who')], WHEN = () => ['opt', t('час', 'time')], WHY = () => ['opt', t('причина', 'reason')],
-  REPLY = () => ['req', t('реплай', 'reply')];
+const WHO = () => ['req', t('webapp.who')], WHEN = () => ['opt', t('webapp.time')], WHY = () => ['opt', t('webapp.reason')],
+  REPLY = () => ['req', t('webapp.reply')];
 const FEATURES = () => [
-  ['🗣️', t('Російська мова', 'Russian language'), t('Попереджає або видаляє. Суржик, імена, цитати й репости не чіпає', 'Warns or deletes. Mixed language, names, quotes and forwards are left alone')],
-  ['🧂', t('Лайка', 'Swearing'), t('Видаляє матюки', 'Deletes swear words')],
-  ['🤬', t('Слюр', 'Slurs'), t('Видаляє образи груп людей', 'Deletes insults to groups of people')],
-  ['🎣', t('Анти-скам', 'Anti-scam'), t('Інвайти t.me/+, приховані лінки, крипто-спам', 't.me/+ invites, hidden links, crypto spam')],
-  ['🌊', t('Флуд', 'Flood'), t('Забагато повідомлень підряд', 'Too many messages in a row')],
-  ['🔗', t('Ліміти посилань і медіа', 'Link and media limits'), t('Скільки можна за годину чи хвилини', 'How many per hour or minutes')],
-  ['🧩', t('Капча', 'Captcha'), t('Емодзі або приклад «4 + 7». Помилка чи 3 хв мовчання — кік', 'An emoji or a sum «4 + 7». A miss or 3 min of silence — a kick')],
-  ['🐣', t('Пісочниця', 'Sandbox'), t('Перші 30 хв новачку без лінків і медіа', 'No links or media for a newcomer’s first 30 min')],
-  ['🚨', t('Анти-рейд', 'Anti-raid'), t('Наплив акаунтів — новачки в мʼюті на 10 хв', 'A wave of accounts — newcomers muted for 10 min')],
-  ['🔞', t('Блок шл*хоботів', 'Block 18+ spam bots'), t('Відомі спам-боти блокуються при вході', 'Known spam bots are banned on join')],
-  ['🚷', t('Спільний бан-лист', 'Shared ban list'), t('Бан, якщо людину забанили в 3+ групах', 'Banned when 3+ other groups banned them')],
-  ['📢', t('Від імені каналу', 'As a channel'), t('Чужі канали не пишуть; свій і <code>/free</code> — можна', 'Other channels cannot write; yours and <code>/free</code> ones can')],
-  ['🧹', t('Службові', 'Service messages'), t('Прибирає «зайшов», «вийшов», «закріпив»', 'Removes joins, leaves and pins')],
-  ['🌙', t('Нічний режим', 'Night mode'), t('Чат або медіа закриті на ніч', 'The chat or media closed at night')],
+  ['🗣️', t('webapp.russian_language'), t('webapp.warns_or_deletes_mixed_language')],
+  ['🧂', t('webapp.swearing'), t('webapp.deletes_swear_words')],
+  ['🤬', t('webapp.slurs'), t('webapp.deletes_insults_to_groups_of')],
+  ['🎣', t('webapp.anti_scam'), t('webapp.t_me_invites_hidden_links')],
+  ['🌊', t('webapp.flood'), t('webapp.too_many_messages_in_row')],
+  ['🔗', t('webapp.link_and_media_limits'), t('webapp.how_many_per_hour_or')],
+  ['🧩', t('webapp.captcha'), t('webapp.emoji_or_sum_4_7')],
+  ['🐣', t('webapp.sandbox'), t('webapp.no_links_or_media_for')],
+  ['🚨', t('webapp.anti_raid'), t('webapp.wave_of_accounts_newcomers_muted')],
+  ['🔞', t('webapp.block_18_spam_bots'), t('webapp.known_spam_bots_are_banned')],
+  ['🚷', t('webapp.shared_ban_list'), t('webapp.banned_when_3_other_groups')],
+  ['📢', t('webapp.as_channel'), t('webapp.other_channels_cannot_write_yours')],
+  ['🧹', t('webapp.service_messages'), t('webapp.removes_joins_leaves_and_pins')],
+  ['🌙', t('webapp.night_mode'), t('webapp.chat_or_media_closed_at')],
 ];
 const GROUP_DOCS = () => [
-  ['⏱️', t('Формат часу', 'Time format'), `
-    <p>${t('Для бану й мʼюту: число й одиниця разом, без пробілу — <code>30хв</code>, <code>2год</code>, <code>1d</code>, <code>2тиж</code>. Без часу — назавжди (до зняття).', 'For bans and mutes: a number and a unit together, no space — <code>30m</code>, <code>2h</code>, <code>1d</code>, <code>2w</code>. No time — until lifted.')}</p>
-    <table class="units"><tr><td>${t('Секунди', 'Seconds')}</td><td>с сек s sec</td></tr><tr><td>${t('Хвилини', 'Minutes')}</td><td>х хв m min</td></tr>
-    <tr><td>${t('Години', 'Hours')}</td><td>г год h hours</td></tr><tr><td>${t('Дні', 'Days')}</td><td>д день d days</td></tr>
-    <tr><td>${t('Тижні', 'Weeks')}</td><td>т тиж w weeks</td></tr><tr><td>${t('Місяці / роки', 'Months / years')}</td><td>міс mo · рік y</td></tr></table>
-    <p>${t('Кого — реплай на повідомлення, @нік або ID. Українські команди пишуться з <code>/</code>, <code>!</code> чи <code>.</code>: <code>!бан</code>, <code>.мут</code>.', 'Who — a reply, an @username or an ID. Ukrainian names take <code>/</code>, <code>!</code> or <code>.</code>: <code>!бан</code>, <code>.мут</code>.')}</p>`],
-  ['👮', t('Команди модерації', 'Moderation commands'), `
-    ${cmd('/ban', [WHO(), WHEN(), WHY()], t('Блокує в групі. З часом — тимчасово.', 'Bans from the group. With a time — for a while.'), 'бан', '!бан @user 1т спам')}
-    ${cmd('/unban', [WHO()], t('Розблоковує: людина знову зможе зайти.', 'Unbans: they can join again.'), 'анбан, розбан')}
-    ${cmd('/kick', [WHO(), WHY()], t('Вилучає з групи, повернутися можна.', 'Removes from the group; they may come back.'), 'кік')}
-    ${cmd('/mute', [WHO(), WHEN(), WHY()], t('Повідомлення людини прибиратимуться.', 'Their messages get removed.'), 'мут, мʼют', 'мут @user 30хв флуд')}
-    ${cmd('/unmute', [WHO()], t('Знімає мут.', 'Lifts the mute.'), 'анмут, розмут')}
-    ${cmd('/warn', [WHO(), WHY()], t('Попередження. Третє за добу — мут на годину.', 'A warning. The third in a day — an hour’s mute.'), 'варн')}
-    ${cmd('/rwarn', [WHO()], t('Знімає одне попередження.', 'Takes one warning back.'), 'анварн, рварн')}
-    ${cmd('/del', [REPLY(), WHY()], t('Видаляє повідомлення; з причиною — бот її напише.', 'Deletes the message; with a reason the bot says it.'), 'дел, д')}
-    ${cmd('/mod · /unmod · /mods', [REPLY()], t('Модератори бота: мут до години, попередження й видалення без прав адміна в Telegram.', 'Bot moderators: mutes up to an hour, warnings and deletions without Telegram admin rights.'))}
-    ${cmd('/free · /unfree', [['req', '@канал']], t('Дозволяє (чи знову забороняє) каналу писати в групі від свого імені.', 'Lets a channel write here as itself (or stops it again).'), 'фрі, анфрі')}
-    ${cmd('/cleanup', [['opt', 'go']], t('Шукає видалені акаунти серед відомих боту учасників; з <code>go</code> — прибирає (кік).', 'Finds deleted accounts among members the bot knows; with <code>go</code> removes them (kick).'), 'чистка')}`],
-  ['🛡️', t('Автомодерація', 'Auto-moderation'), `
-    <p class="muted" style="margin-top:0">${t('Вмикається в «Захист та модерація». Адмінів фільтри не чіпають.', 'Turned on in «Protection and moderation». Admins are never filtered.')}</p>
+  ['⏱️', t('webapp.time_format'), `
+    <p>${t('webapp.for_bans_and_mutes_number')}</p>
+    <table class="units"><tr><td>${t('webapp.seconds')}</td><td>с сек s sec</td></tr><tr><td>${t('webapp.minutes')}</td><td>х хв m min</td></tr>
+    <tr><td>${t('webapp.hours')}</td><td>г год h hours</td></tr><tr><td>${t('webapp.days')}</td><td>д день d days</td></tr>
+    <tr><td>${t('webapp.weeks')}</td><td>т тиж w weeks</td></tr><tr><td>${t('webapp.months_years')}</td><td>міс mo · рік y</td></tr></table>
+    <p>${t('webapp.who_reply_username_or_id')}</p>`],
+  ['👮', t('webapp.moderation_commands'), `
+    ${cmd('/ban', [WHO(), WHEN(), WHY()], t('webapp.bans_from_group_with_time'), 'бан', '!бан @user 1т спам')}
+    ${cmd('/unban', [WHO()], t('webapp.unbans_they_can_join_again'), 'анбан, розбан')}
+    ${cmd('/kick', [WHO(), WHY()], t('webapp.removes_from_group_they_may'), 'кік')}
+    ${cmd('/mute', [WHO(), WHEN(), WHY()], t('webapp.their_messages_get_removed'), 'мут, мʼют', 'мут @user 30хв флуд')}
+    ${cmd('/unmute', [WHO()], t('webapp.lifts_mute'), 'анмут, розмут')}
+    ${cmd('/warn', [WHO(), WHY()], t('webapp.warning_third_in_day_hours'), 'варн')}
+    ${cmd('/rwarn', [WHO()], t('webapp.takes_one_warning_back'), 'анварн, рварн')}
+    ${cmd('/del', [REPLY(), WHY()], t('webapp.deletes_message_with_reason_bot'), 'дел, д')}
+    ${cmd('/mod · /unmod · /mods', [REPLY()], t('webapp.bot_moderators_mutes_up_to'))}
+    ${cmd('/free · /unfree', [['req', '@канал']], t('webapp.lets_channel_write_here_as'), 'фрі, анфрі')}
+    ${cmd('/cleanup', [['opt', 'go']], t('webapp.finds_deleted_accounts_among_members'), 'чистка')}`],
+  ['🛡️', t('webapp.auto_moderation'), `
+    <p class="muted" style="margin-top:0">${t('webapp.turned_on_in_protection_and')}</p>
     ${FEATURES().map(([icon, name, what]) => `<div class="feat"><span class="fi">${icon}</span><div><b>${name}</b><small>${what}</small></div></div>`).join('')}`],
-  ['💬', t('Для чату', 'For the chat'), `
-    ${cmd('@everyone', [['req', t('текст', 'text')]], t('Адмін відмічає всіх, хто писав у групі (до 500 учасників; понад 20 — бот перепитає). Увімкнути: <code>/everyone on</code>. Бот зберігає лише ID.', 'An admin mentions everyone who wrote here (up to 500 members; over 20 the bot asks). Turn on: <code>/everyone on</code>. Only IDs are kept.'), '@all, @всі, заклик')}
-    ${cmd('/in · /out', [], t('Відмічати мене в @everyone чи ні.', 'Mention me in @everyone or not.'))}
-    ${cmd('/report', [REPLY(), WHY()], t('Кличе адмінів. Під скликанням — «⚠️ Повідомлення небезпечне?»: 5 голосів за хвилину видаляють його без адмінів.', 'Calls the admins. Under it — «⚠️ Is the message harmful?»: 5 votes in a minute remove it without the admins.'), '@admin, @адмін, @адміни, !репорт')}
-    ${cmd('/create', [['req', t('назва', 'name')], ['opt', 'admin'], ['opt', 'anywhere']], t('У відповідь на повідомлення (текст, фото, відео, стікер, голосове): тепер «назва» надсилає його. <code>admin</code> — лише для адмінів, <code>anywhere</code> — спрацює посеред тексту.', 'In reply to a message (text, photo, video, sticker, voice): «name» now sends it. <code>admin</code> — admins only, <code>anywhere</code> — works mid-text.'), '!створити', '/create правила')}
-    ${cmd('/remove · /commands', [], t('Видалити свою команду · список команд групи.', 'Delete an own command · the group’s commands.'), '!видалити, !команди')}`],
-  ['📢', t('Канал і лоґи', 'Channel and logs'), `
-    ${cmd('/firstcomment', [REPLY()], t('Заготовка (текст чи медіа) стане першим коментарем під кожним новим постом каналу. Рядок <code>Назва | https://…</code> — кнопка. <code>off</code> — вимкнути.', 'The saved text or media becomes the first comment under every new channel post. A line <code>Name | https://…</code> is a button. <code>off</code> turns it off.'), '!коментар')}
-    ${cmd('/autounpin', [['req', 'on / off']], t('Відкріплює пости каналу, які Telegram закріплює в групі сам.', 'Unpins the channel posts Telegram pins in the group.'), '!автовідкріплення')}
-    ${cmd('/logchannel', [['req', '@канал']], t('Журнал модерації в канал або групу з гілками (кожному чату своя гілка). Бот і Ви — адміни там. Які події писати — в міні-аппі. <code>off</code> — відключити.', 'The moderation journal in a channel or a group with topics (each chat its own topic). You and the bot are admins there. Which events — in the Mini App. <code>off</code> disconnects.'), '!лоґ')}`],
+  ['💬', t('webapp.for_chat'), `
+    ${cmd('@everyone', [['req', t('webapp.text_2')]], t('webapp.admin_mentions_everyone_who_wrote'), '@all, @всі, заклик')}
+    ${cmd('/in · /out', [], t('webapp.mention_me_in_everyone_or'))}
+    ${cmd('/report', [REPLY(), WHY()], t('webapp.calls_admins_under_it_is'), '@admin, @адмін, @адміни, !репорт')}
+    ${cmd('/create', [['req', t('webapp.name')], ['opt', 'admin'], ['opt', 'anywhere']], t('webapp.in_reply_to_message_text'), '!створити', '/create правила')}
+    ${cmd('/remove · /commands', [], t('webapp.delete_own_command_groups_commands'), '!видалити, !команди')}`],
+  ['📢', t('webapp.channel_and_logs'), `
+    ${cmd('/firstcomment', [REPLY()], t('webapp.saved_text_or_media_becomes'), '!коментар')}
+    ${cmd('/autounpin', [['req', 'on / off']], t('webapp.unpins_channel_posts_telegram_pins'), '!автовідкріплення')}
+    ${cmd('/logchannel', [['req', '@канал']], t('webapp.moderation_journal_in_channel_or'), '!лоґ')}`],
 ];
 function docs() {
   const all = [...DOCS(), ...GROUP_DOCS()];
-  render(`<h2 style="margin-top:4px">📖 ${t('Як користуватись', 'How to use')} ${esc(BOT)}</h2>
-    <div class="docbar"><input type="search" id="docsearch" placeholder="🔎 ${t('Пошук команди чи функції…', 'Search a command or feature…')}" oninput="docFilter(this.value)">
+  render(`<h2 style="margin-top:4px">📖 ${t('webapp.how_to_use')} ${esc(BOT)}</h2>
+    <div class="docbar"><input type="search" id="docsearch" placeholder="🔎 ${t('webapp.search_command_or_feature')}" oninput="docFilter(this.value)">
       <nav class="docnav">${all.map(([icon, title], i) => `<a href="#doc${i}" onclick="event.preventDefault();document.getElementById('doc${i}').scrollIntoView({behavior:'smooth'})">${icon} ${title}</a>`).join('')}</nav></div>
     ${all.map(([icon, title, body], i) => `<section class="card doc" id="doc${i}"><h3>${icon} ${title}</h3>${body}</section>`).join('')}
-    <div class="center muted" id="docnone" hidden>${t('Нічого не знайдено', 'Nothing found')}</div>
-    <p class="note">${t('Команди працюють і без міні-аппа: напишіть <code>/help</code> у чаті з ботом.', 'Commands work without the Mini App too: send <code>/help</code> in the chat with the bot.')}</p>`);
+    <div class="center muted" id="docnone" hidden>${t('webapp.nothing_found')}</div>
+    <p class="note">${t('webapp.commands_work_without_mini_app')}</p>`);
   sideScroll(document.querySelector('.docnav'));
 }
 // The chip row: swipe on a phone; on a computer the mouse wheel and dragging scroll it sideways.
@@ -427,22 +445,22 @@ function docFilter(query) {
 }
 function nosettings() {
   render(`<div class="center">⚙️<br><br>${inTelegram
-    ? t('Налаштування груп тут ще не підключені. Поки користуйтеся <code>/groupbot</code> у групі.', 'Group settings are not connected here yet. For now use <code>/groupbot</code> in the group.')
-    : t('Відкрийте цю сторінку з бота в Telegram, щоб змінювати налаштування груп.', 'Open this page from the bot in Telegram to change group settings.')}</div>`);
+    ? t('webapp.group_settings_are_not_connected')
+    : t('webapp.open_this_page_from_bot')}</div>`);
 }
 
 // ── Groups ──
 let myGroups = null;   // the last list from the API (home shows it at once, then refreshes it)
 function groupRow(g) {
   return `<button class="row" onclick="go('group', ${Number(g.id)})">${avatarHtml(g.id, g.title)}<span class="txt">${esc(g.title)}
-    ${g.bot_admin ? '' : `<small>${t('бот не адмін: посилання не видаляються, капчі нема', 'the bot is not an admin: no link deletion, no captcha')}</small>`}</span><span class="chev">›</span></button>`;
+    ${g.bot_admin ? '' : `<small>${t('webapp.bot_is_not_admin_no')}</small>`}</span><span class="chev">›</span></button>`;
 }
 function homeGroups() {
   const box = document.getElementById('home-groups');
   if (!box) return;
-  if (!myGroups) { box.innerHTML = `<div class="pad" style="display:flex;gap:10px;align-items:center;color:var(--hint)"><div class="spinner small"></div>${t('Шукаю Ваші групи…', 'Looking for your groups…')}</div>`; return; }
+  if (!myGroups) { box.innerHTML = `<div class="pad" style="display:flex;gap:10px;align-items:center;color:var(--hint)"><div class="spinner small"></div>${t('webapp.looking_for_your_groups')}</div>`; return; }
   box.innerHTML = myGroups.length ? myGroups.map(groupRow).join('')
-    : `<div class="pad muted">${t('Тут з’являться групи, де Ви адмін і є бот. Додайте бота в групу кнопкою вище.', 'Groups where you are an admin and the bot is in show up here. Add the bot to a group with the button above.')}</div>`;
+    : `<div class="pad muted">${t('webapp.groups_where_you_are_admin')}</div>`;
   loadAvatars();
 }
 async function loadHomeGroups() {
@@ -452,34 +470,34 @@ async function loadHomeGroups() {
   homeGroups();
 }
 async function groups() {
-  render(loading(t('Завантажую групи…', 'Loading groups…')));
+  render(loading(t('webapp.loading_groups')));
   let data;
   try { data = await call('/api/groups'); } catch (err) { return render(`<div class="center">${esc(errorText(err))}</div>`); }
   const list = data.groups || [];
   myGroups = list;
-  render(`<h2 style="margin-top:4px">⚙️ ${t('Мої групи', 'My groups')}</h2>
+  render(`<h2 style="margin-top:4px">⚙️ ${t('webapp.my_groups')}</h2>
     ${list.length ? `<div class="card">${list.map(groupRow).join('')}</div>
-      <p class="note">${t('Тут групи, де Ви адмін і де є бот.', 'Groups where you are an admin and the bot is in.')}</p>`
-    : `<div class="card pad">${t('Груп поки немає. Додайте бота в групу, де Ви адмін, і напишіть там <code>/groupbot</code>.', 'No groups yet. Add the bot to a group where you are an admin and send <code>/groupbot</code> there.')}</div>`}`);
+      <p class="note">${t('webapp.groups_where_you_are_admin_2')}</p>`
+    : `<div class="card pad">${t('webapp.no_groups_yet_add_bot')}</div>`}`);
 }
 
 let current = null;   // the open group's state from the API
 const SWITCHES = () => ({
   main: [
-    ['video', '🎬', t('Медіа з посилань', 'Media from links'), t('Бот сам завантажує відео за посиланнями', 'The bot downloads videos from links by itself')],
-    ['music', '🎵', t('Музика', 'Music'), t('/music, Shazam і посилання на треки', '/music, Shazam and track links')],
-    ['memes', '📷', t('Меми й GIF', 'Memes and GIFs'), '/g /m /gif'],
-    ['quotes', '💬', t('Цитати', 'Quotes'), '/q /qpack /qrand'],
+    ['video', '🎬', t('webapp.media_from_links'), t('webapp.bot_downloads_videos_from_links')],
+    ['music', '🎵', t('webapp.music'), t('webapp.music_shazam_and_track_links')],
+    ['memes', '📷', t('webapp.memes_and_gifs'), '/g /m /gif'],
+    ['quotes', '💬', t('webapp.quotes'), '/q /qpack /qrand'],
   ],
   media: [
-    ['delete_links', '🗑️', t('Видаляти посилання', 'Delete links'), t('Після відео бот прибирає повідомлення з лінком', 'After the video the bot removes the link message')],
+    ['delete_links', '🗑️', t('webapp.delete_links'), t('webapp.after_video_bot_removes_link')],
   ],
   look: [
-    ['cap_emoji', '➡️', t('Іконки', 'Icons'), '➡️ 🌐 👤'],
-    ['cap_author', '👤', t('Автор', 'Author'), t('Посилання на автора поста', "The post author's link")],
-    ['cap_region', '🏳️', t('Регіон', 'Region'), t('Прапор країни автора', "The author's country flag")],
-    ['cap_desc', '💬', t('Опис', 'Description'), t('Текст поста й хештеги', 'The post text and hashtags')],
-    ['audio', '🎵', t('Кнопка «Аудіо»', 'The «Audio» button'), t('Під відео', 'Under videos')],
+    ['cap_emoji', '➡️', t('webapp.icons'), '➡️ 🌐 👤'],
+    ['cap_author', '👤', t('webapp.author'), t('webapp.post_authors_link')],
+    ['cap_region', '🏳️', t('webapp.region'), t('webapp.authors_country_flag')],
+    ['cap_desc', '💬', t('webapp.description'), t('webapp.post_text_and_hashtags')],
+    ['audio', '🎵', t('webapp.audio_button'), t('webapp.under_videos')],
   ],
 });
 function switchRow([name, icon, title, hint]) {
@@ -489,42 +507,46 @@ function switchRow([name, icon, title, hint]) {
 }
 async function group(cid) {
   if (!current || current.id !== cid) {
-    render(loading(t('Завантажую…', 'Loading…')));
+    render(loading(t('webapp.loading')));
     try { current = await call('/api/group?id=' + cid); } catch (err) { return render(`<div class="center">${esc(errorText(err))}</div>`); }
   }
   const s = current.settings, b = current.bot, sw = SWITCHES();
   render(`
-    <header>${avatarHtml(current.id, current.title, true)}<div><h1>${esc(current.title)}</h1><p>${t('Налаштування групи', 'Group settings')}</p></div></header>
-    <div class="card"><div class="row" style="cursor:default"><span class="ico">🤖</span><span class="txt">${t('Бот адміністратор', 'Bot is an admin')}
-      ${b.admin ? '' : `<small class="warn">${t('Назва групи → Адміністратори → Додати → бот', 'Group name → Administrators → Add → the bot')}</small>`}</span>
-      <span class="badge ${b.admin ? 'ok' : 'no'}">${b.admin ? t('так', 'yes') : t('ні', 'no')}</span></div></div>
-    <h2>${t('Що робить бот', 'What the bot does')}</h2>
+    <header>${avatarHtml(current.id, current.title, true)}<div><h1>${esc(current.title)}</h1><p>${t('webapp.group_settings')}</p></div></header>
+    <div class="card"><div class="row" style="cursor:default"><span class="ico">🤖</span><span class="txt">${t('webapp.bot_is_admin')}
+      ${b.admin ? '' : `<small class="warn">${t('webapp.group_name_administrators_add_bot')}</small>`}</span>
+      <span class="badge ${b.admin ? 'ok' : 'no'}">${b.admin ? t('webapp.yes') : t('webapp.no')}</span></div></div>
+    ${current.language && current.language.switch ? `
+    <h2>${t('webapp.group_language')}</h2>
+    <div class="card"><div class="seg">${current.language.available.map((code) => `<button class="${current.language.current === code ? 'on' : ''}" onclick="change({lang: '${esc(code)}'})">${esc(langText(code, 'webapp.lang_name'))}</button>`).join('')}</div></div>
+    <p class="note">${t('webapp.group_language_note')}</p>` : ''}
+    <h2>${t('webapp.what_bot_does')}</h2>
     <div class="card">${sw.main.map(switchRow).join('')}</div>
     ${s.video ? `
-    <h2>${t('Фото-пости з посилань', 'Photo posts from links')}</h2>
+    <h2>${t('webapp.photo_posts_from_links')}</h2>
     <div class="card"><div class="seg">
-      <button class="${s.photos ? 'on' : ''}" onclick="change({photos: true})">${t('Завжди', 'Always')}</button>
-      <button class="${s.photos ? '' : 'on'}" onclick="change({photos: false})">${t('Лише з', 'Only with')} ${esc(BOT)}</button></div></div>
-    <p class="note">${s.photos ? t('Фото й галереї качаються самі, як відео.', 'Photos and galleries download by themselves, like videos.')
-      : t(`Щоб пачки картинок не засмічували чат, фото-пост прийде, лише якщо дописати ${esc(BOT)} до посилання.`, `So batches of pictures don't flood the chat, a photo post comes only when you add ${esc(BOT)} to the link.`)}</p>
-    <h2>${t('Посилання', 'Links')}</h2>
+      <button class="${s.photos ? 'on' : ''}" onclick="change({photos: true})">${t('webapp.always')}</button>
+      <button class="${s.photos ? '' : 'on'}" onclick="change({photos: false})">${t('webapp.only_with')} ${esc(BOT)}</button></div></div>
+    <p class="note">${s.photos ? t('webapp.photos_and_galleries_download_by')
+      : t('webapp.so_batches_of_pictures_dont', { BOT: esc(BOT) })}</p>
+    <h2>${t('webapp.links')}</h2>
     <div class="card">${sw.media.map(switchRow).join('')}</div>
-    <h2>${t('Вигляд відео', 'Video look')}</h2>
+    <h2>${t('webapp.video_look')}</h2>
     <div class="card">${preview()}${sw.look.map(switchRow).join('')}
-      <button class="row" onclick="go('reactions', ${cid})"><span class="ico">😀</span><span class="txt">${t('Реакції під відео', 'Reactions under videos')}<small>${s.reactions.length ? esc(s.reactions.join(' ')) : t('вимкнено', 'off')}</small></span><span class="chev">›</span></button></div>
-    <div class="seg" style="padding:10px 0 0"><button onclick="change({preset: 'minimal'})">✨ ${t('Мінімум', 'Minimal')}</button><button onclick="change({preset: 'defaults'})">↩️ ${t('Як було', 'Defaults')}</button></div>`
-    : `<div class="card pad gap" style="margin-top:10px"><span class="muted">${t('Медіа вимкнено: бот не завантажує відео й фото за посиланнями в цій групі.', 'Media off: the bot does not download videos and photos from links in this group.')}</span></div>`}
-    <h2>${t('Захист та модерація', 'Protection and moderation')}</h2>
-    <div class="card"><button class="row" onclick="go('moderation', ${cid})"><span class="ico">🛡️</span><span class="txt">${t('Модерація', 'Moderation')}<small>${esc(moderationSummary())}</small></span><span class="chev">›</span></button></div>
-    <p class="note">${t('Змініть зберігаються одразу. Те саме є в <code>/groupbot</code> у групі.', 'Changes save at once. The same is in <code>/groupbot</code> in the group.')}</p>`);
+      <button class="row" onclick="go('reactions', ${cid})"><span class="ico">😀</span><span class="txt">${t('webapp.reactions_under_videos')}<small>${s.reactions.length ? esc(s.reactions.join(' ')) : t('webapp.off')}</small></span><span class="chev">›</span></button></div>
+    <div class="seg" style="padding:10px 0 0"><button onclick="change({preset: 'minimal'})">✨ ${t('webapp.minimal')}</button><button onclick="change({preset: 'defaults'})">↩️ ${t('webapp.defaults')}</button></div>`
+    : `<div class="card pad gap" style="margin-top:10px"><span class="muted">${t('webapp.media_off_bot_does_not')}</span></div>`}
+    <h2>${t('webapp.protection_and_moderation')}</h2>
+    <div class="card"><button class="row" onclick="go('moderation', ${cid})"><span class="ico">🛡️</span><span class="txt">${t('webapp.moderation')}<small>${esc(moderationSummary())}</small></span><span class="chev">›</span></button></div>
+    <p class="note">${t('webapp.changes_save_at_once_same')}</p>`);
 }
 function preview() {
   const s = current.settings, icons = s.cap_emoji;
   const lines = [`${icons ? '➡️ 🌐 ' : ''}TikTok · <span class="via">via ${esc(BOT)}</span>`];
   if (s.cap_author) lines.push(`${icons ? '👤 ' : ''}@author${s.cap_region ? ' 🇺🇦' : ''}`);
-  if (s.cap_desc) lines.push(t('опис відео #хештеги', 'video description #hashtags'));
-  const buttons = [...(s.audio ? [t('🎵 Аудіо', '🎵 Audio')] : []), ...s.reactions];
-  return `<div class="preview"><div class="bubble"><div class="media">▶️︎ ${t('відео', 'video')}</div><div class="cap">${lines.join('\n')}</div></div>
+  if (s.cap_desc) lines.push(t('webapp.video_description_hashtags'));
+  const buttons = [...(s.audio ? [t('webapp.audio')] : []), ...s.reactions];
+  return `<div class="preview"><div class="bubble"><div class="media">▶️︎ ${t('webapp.video')}</div><div class="cap">${lines.join('\n')}</div></div>
     ${buttons.length ? `<div class="buttons">${buttons.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`;
 }
 let saving = false;
@@ -535,31 +557,31 @@ async function change(changes, input, kind) {
     const data = await call('/api/group?id=' + current.id, { [kind || 'changes']: changes });
     current = data;
     const needsRight = (data.notes || []).includes('links_need_delete_right');
-    if (needsRight) toast(t('Збережено. Дайте боту право «Видаляти повідомлення».', 'Saved. Give the bot «Delete messages».'), true);
-    else toast('✓ ' + t('Збережено', 'Saved'));
+    if (needsRight) toast(t('webapp.saved_give_bot_delete_messages'), true);
+    else toast('✓ ' + t('webapp.saved'));
     try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
   } catch (err) {
-    haptic('error'); toast('⚠️ ' + t('Помилка', 'Error') + ': ' + errorText(err), true);
+    haptic('error'); toast('⚠️ ' + t('webapp.error') + ': ' + errorText(err), true);
     if (err.data && err.data.settings) { current = err.data; }
   } finally { saving = false; redraw = true; show(); redraw = false; }
 }
 
 // ── Protection and moderation ──
 const FILTERS = () => [
-  ['automute', '🔇', t('Автомут', 'Auto-mute'), t('Мут на 1 год після 3 видалень за мову за добу', 'A 1 h mute after 3 language deletions in a day')],
-  ['flood', '🌊', t('Флуд', 'Flood'), t('Забагато повідомлень підряд — зайві видаляються', 'Too many messages in a row — the extra ones are deleted')],
-  ['shared_bans', '🚷', t('Спільний бан-лист', 'Shared ban list'), t('Блок, якщо людину забанили в 3+ інших групах', 'Banned when 3+ other groups banned them')],
-  ['autoblock', '🔞', t('Блок шл*хоботів', 'Block 18+ spam bots'), t('Відомі спам-боти блокуються при вході', 'Known spam bots are banned on join')],
-  ['antiraid', '🚨', t('Анти-рейд', 'Anti-raid'), t('Мут новачків на 10 хв, якщо за 30 с зайшло понад 10 акаунтів', 'Newcomers muted for 10 min when over 10 accounts join in 30 s')],
-  ['channels', '📢', t('Від імені каналу', 'As a channel'), t('Заборона писати від чужих каналів (свій і репости можна)', 'No writing as other channels (your own and forwards are fine)')],
-  ['sandbox', '🐣', t('Пісочниця', 'Sandbox'), t('Перші 30 хв новачку без лінків, репостів, медіа й голосових', 'No links, forwards, media or voice for the first 30 min')],
+  ['automute', '🔇', t('webapp.auto_mute'), t('webapp.n1_h_mute_after_3')],
+  ['flood', '🌊', t('webapp.flood'), t('webapp.too_many_messages_in_row_2')],
+  ['shared_bans', '🚷', t('webapp.shared_ban_list'), t('webapp.banned_when_3_other_groups_2')],
+  ['autoblock', '🔞', t('webapp.block_18_spam_bots'), t('webapp.known_spam_bots_are_banned')],
+  ['antiraid', '🚨', t('webapp.anti_raid'), t('webapp.newcomers_muted_for_10_min')],
+  ['channels', '📢', t('webapp.as_channel'), t('webapp.no_writing_as_other_channels')],
+  ['sandbox', '🐣', t('webapp.sandbox'), t('webapp.no_links_forwards_media_or')],
 ];
 let autoOpen = false;   // «Автомодерація» stays open while its switches are pressed
 function moderationSummary() {
   const m = current.moderation;
-  if (!m.enabled) return t('на паузі', 'paused');
+  if (!m.enabled) return t('webapp.paused');
   const on = FILTERS().filter(([k]) => m[k]).length + ['antiscam', 'service', 'profanity', 'slurs'].filter((k) => m[k]).length + (current.settings.captcha ? 1 : 0);
-  return t(`працює · увімкнено ${on} з 12`, `on · ${on} of 12 turned on`) + (m.ru !== 'off' ? ' · ' + t('мовний фільтр', 'language filter') : '');
+  return t('webapp.on_of_12_turned_on', { on }) + (m.ru !== 'off' ? ' · ' + t('webapp.language_filter') : '');
 }
 function modSwitch(name, on, kind) {
   return `<input type="checkbox" class="switch" ${on ? 'checked' : ''} onclick="event.stopPropagation()" onchange="change({${name}: this.checked}, this${kind ? ", 'moderation'" : ''})">`;
@@ -567,35 +589,34 @@ function modSwitch(name, on, kind) {
 function mcard(hue, icon, title, hint, control) {
   return `<label class="card mcard" style="--hue:${hue}"><span class="mi">${icon}</span><span class="txt"><b>${title}</b><small>${hint}</small></span>${control}</label>`;
 }
-const LOG_EVENTS = () => [['moderation', '👮', t('Дії адміністрації', 'Admins’ actions'), t('Бани, мути, варни, видалення, скликання', 'Bans, mutes, warnings, deletions, reports')],
-  ['filters', '🛡️', t('Автомодерація', 'Auto-moderation'), t('Що прибрали фільтри: мова, спам, лайка, флуд', 'What the filters removed: language, spam, swearing, flood')],
-  ['members', '👥', t('Учасники', 'Members'), t('Хто зайшов і вийшов', 'Who joined and left')],
-  ['settings', '⚙️', t('Налаштування', 'Settings'), t('Хто й що змінив у налаштуваннях', 'Who changed which setting')]];
+const LOG_EVENTS = () => [['moderation', '👮', t('webapp.admins_actions'), t('webapp.bans_mutes_warnings_deletions_reports')],
+  ['filters', '🛡️', t('webapp.auto_moderation'), t('webapp.what_filters_removed_language_spam')],
+  ['members', '👥', t('webapp.members'), t('webapp.who_joined_and_left')],
+  ['settings', '⚙️', t('webapp.settings'), t('webapp.who_changed_which_setting')]];
 function logCard(m) {
   if (!m.log_connected) {
-    return `<div class="card pad gap"><b>📢 ${t('Не підключено', 'Not connected')}</b>
-      <span class="muted">${t('Додайте бота адміном у канал (з правом публікувати), а в групі напишіть <code>/logchannel @канал</code>. Або перешліть в групу пост із каналу й відповідайте на нього <code>/logchannel</code>. Підійде й група з гілками: для кожного чату буде своя гілка.',
-        'Add the bot to the channel as an admin who can post, then write <code>/logchannel @channel</code> in the group. Or forward a post from the channel into the group and answer it with <code>/logchannel</code>. A group with topics works too: each chat gets its own topic.')}</span></div>`;
+    return `<div class="card pad gap"><b>📢 ${t('webapp.not_connected')}</b>
+      <span class="muted">${t('webapp.add_bot_to_channel_as')}</span></div>`;
   }
   const on = new Set(m.log_events);
   return `<div class="card">${LOG_EVENTS().map(([k, icon, title, hint]) => `<label class="row"><span class="ico">${icon}</span><span class="txt">${title}<small>${hint}</small></span>
       <input type="checkbox" class="switch" ${on.has(k) ? 'checked' : ''} onchange="logEvent('${k}', this)"></label>`).join('')}
-    <button class="row" onclick="change({log_off: true}, null, 'moderation')"><span class="ico">✖️</span><span class="txt">${t('Відключити лоґ-канал', 'Disconnect the log channel')}</span></button></div>`;
+    <button class="row" onclick="change({log_off: true}, null, 'moderation')"><span class="ico">✖️</span><span class="txt">${t('webapp.disconnect_log_channel')}</span></button></div>`;
 }
 const KIND_ICON = { text: '💬', photo: '📷', video: '🎬', animation: '🎞️', document: '📄', audio: '🎵', voice: '🎙️', sticker: '😺', video_note: '⭕' };
 function customFlag(name, flag, value) {
-  if (flag === 'delete' && !confirm(t(`Видалити команду «${name}»?`, `Delete the command «${name}»?`))) return;
+  if (flag === 'delete' && !confirm(t('webapp.delete_command', { name }))) return;
   change({custom: {name, [flag]: value}}, null, 'moderation');
 }
 function actionSeg(name, value) {
-  return `<div class="card seg" style="margin-top:6px">${[['delete', t('🗑️ Видаляти', '🗑️ Delete')], ['warn', t('⚠️ + попередження', '⚠️ + a warning')]].map(([v, label]) =>
+  return `<div class="card seg" style="margin-top:6px">${[['delete', t('webapp.delete')], ['warn', t('webapp.warning')]].map(([v, label]) =>
     `<button class="${value === v ? 'on' : ''}" onclick="change({${name}: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>`;
 }
 function addWord(input) {
   const word = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!word) return;
   if (current.moderation.words.includes(word)) { input.value = ''; return; }
-  if (current.moderation.words.length >= 100) return alert(t('Не більше 100 слів', 'At most 100 words'));
+  if (current.moderation.words.length >= 100) return alert(t('webapp.at_most_100_words'));
   change({words: [...current.moderation.words, word]}, null, 'moderation');
 }
 function removeAllowed(word) {
@@ -613,90 +634,88 @@ function moderation(cid) {
   if (!current || current.id !== cid) return go('group', cid, true);
   const m = current.moderation, s = current.settings, filters = FILTERS();
   const onCount = filters.filter(([k]) => m[k]).length;
-  const modes = [['off', t('Вимкнено', 'Off')], ['warn', t('Попереджати', 'Warn')], ['delete', t('Видаляти', 'Delete')]];
+  const modes = [['off', t('webapp.off_2')], ['warn', t('webapp.warn')], ['delete', t('webapp.delete_2')]];
   render(`
-    <header>${avatarHtml(current.id, current.title, true)}<div><h1>${t('Захист та модерація', 'Protection and moderation')}</h1><p>${esc(current.title)}</p></div></header>
-    ${mcard(150, '🛡️', t('Модерація працює', 'Moderation is on'),
-      m.enabled ? t('Вимкнеш — усі фільтри стануть на паузу, налаштування збережуться', 'Turn it off — every filter pauses, the settings are kept')
-        : t('На паузі: фільтри не діють, налаштування збережені', 'Paused: filters rest, the settings are kept'), modSwitch('enabled', m.enabled, true))}
+    <header>${avatarHtml(current.id, current.title, true)}<div><h1>${t('webapp.protection_and_moderation')}</h1><p>${esc(current.title)}</p></div></header>
+    ${mcard(150, '🛡️', t('webapp.moderation_is_on'),
+      m.enabled ? t('webapp.turn_it_off_every_filter')
+        : t('webapp.paused_filters_rest_settings_are'), modSwitch('enabled', m.enabled, true))}
     <div class="card" style="margin-top:10px"><details class="acc" ${autoOpen ? 'open' : ''} ontoggle="autoOpen = this.open">
-      <summary class="mcard" style="--hue:212"><span class="mi">🤖</span><span class="txt"><b>${t('Автомодерація', 'Auto-moderation')}</b>
-        <small>${t(`Увімкнено ${onCount} з ${filters.length} фільтрів`, `${onCount} of ${filters.length} filters on`)}</small></span><span class="chev">›</span></summary>
+      <summary class="mcard" style="--hue:212"><span class="mi">🤖</span><span class="txt"><b>${t('webapp.auto_moderation')}</b>
+        <small>${t('webapp.of_filters_on', { onCount, length: filters.length })}</small></span><span class="chev">›</span></summary>
       <div class="acc-body">${filters.map(([k, icon, title, hint]) => `<label class="row"><span class="ico">${icon}</span><span class="txt">${title}<small>${hint}</small></span>${modSwitch(k, m[k], true)}</label>`).join('')}</div>
     </details></div>
     <div class="card" style="margin-top:10px">
-      <div class="mcard" style="--hue:0"><span class="mi">🗣️</span><span class="txt"><b>${t('Російська мова', 'Russian language')}</b>
-        <small>${m.language_ready ? t('Суржик, цитати, посилання й репости не чіпає', 'Mixed language, quotes, links and forwards are left alone') : t('Мовна перевірка ще не готова на сервері', 'The language check is not ready on the server')}</small></span></div>
+      <div class="mcard" style="--hue:0"><span class="mi">🗣️</span><span class="txt"><b>${t('webapp.russian_language')}</b>
+        <small>${m.language_ready ? t('webapp.mixed_language_quotes_links_and') : t('webapp.language_check_is_not_ready_2')}</small></span></div>
       <div class="seg seg3" style="padding-top:0">${modes.map(([v, label]) => `<button class="${m.ru === v ? 'on' : ''}" ${!m.language_ready && v !== 'off' ? 'disabled' : ''} onclick="change({ru: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>
     </div>
-    <div style="margin-top:10px">${mcard(40, '🧩', t('Капча', 'Captcha'), t('Новачок у м’юті, доки не пройде. Помилка чи 3 хв мовчання — кік. Боту потрібне право «Блокувати»', 'A newcomer is muted until they pass. A wrong answer or 3 min of silence — a kick. The bot needs «Ban users»'), modSwitch('captcha', s.captcha))}</div>
-    ${s.captcha ? `<div class="card seg" style="margin-top:6px">${[[false, t('🍕 Натисніть емодзі', '🍕 Press the emoji')], [true, t('➕ Приклад 4 + 7', '➕ A sum 4 + 7')]].map(([v, label]) =>
+    <div style="margin-top:10px">${mcard(40, '🧩', t('webapp.captcha'), t('webapp.newcomer_is_muted_until_they'), modSwitch('captcha', s.captcha))}</div>
+    ${s.captcha ? `<div class="card seg" style="margin-top:6px">${[[false, t('webapp.press_emoji')], [true, t('webapp.sum_4_7')]].map(([v, label]) =>
       `<button class="${!!m.captcha_math === v ? 'on' : ''}" onclick="change({captcha_math: ${v}}, null, 'moderation')">${label}</button>`).join('')}</div>` : ''}
-    <div style="margin-top:10px">${mcard(280, '🎣', t('Анти-скам', 'Anti-scam'), t('Фільтр інвайтів t.me/+, прихованих лінків і крипто-спаму', 'Filters t.me/+ invites, hidden links and crypto spam'), modSwitch('antiscam', m.antiscam, true))}</div>
-    <div style="margin-top:10px">${mcard(30, '🧂', t('Лайка', 'Swearing'), t('Видаляє матюки, навіть сховані: «х*й», «х.у.й», «6лять». «Сукня» чи «страхуйте» не чіпає', 'Deletes swear words, hidden ones too: «f*ck», «sh1t», «f.u.c.k». Innocent look-alikes are left alone'), modSwitch('profanity', m.profanity, true))}</div>
+    <div style="margin-top:10px">${mcard(280, '🎣', t('webapp.anti_scam'), t('webapp.filters_t_me_invites_hidden'), modSwitch('antiscam', m.antiscam, true))}</div>
+    <div style="margin-top:10px">${mcard(30, '🧂', t('webapp.swearing'), t('webapp.deletes_swear_words_hidden_ones'), modSwitch('profanity', m.profanity, true))}</div>
     ${m.profanity ? actionSeg('profanity_action', m.profanity_action) : ''}
-    <div style="margin-top:10px">${mcard(340, '🤬', t('Слюр', 'Slurs'), t('Видаляє образи груп людей: гомофобні, етнічні, «хохли». Сховані теж', 'Deletes insults to groups of people, hidden ones too'), modSwitch('slurs', m.slurs, true))}</div>
+    <div style="margin-top:10px">${mcard(340, '🤬', t('webapp.slurs'), t('webapp.deletes_insults_to_groups_of_2'), modSwitch('slurs', m.slurs, true))}</div>
     ${m.slurs ? actionSeg('slurs_action', m.slurs_action) : ''}
     <div class="card" style="margin-top:10px">
-      <div class="mcard" style="--hue:10"><span class="mi">🚫</span><span class="txt"><b>${t('Заборонені слова', 'Stop words')}</b>
-        <small>${t('Свої слова для цього чату: повідомлення з ними видаляється. Ціле слово чи фраза', 'This chat’s own words: a message with one is deleted. A whole word or phrase')}</small></span></div>
+      <div class="mcard" style="--hue:10"><span class="mi">🚫</span><span class="txt"><b>${t('webapp.stop_words')}</b>
+        <small>${t('webapp.this_chats_own_words_message')}</small></span></div>
       <div class="words">${m.words.map((w) => `<button class="chip" onclick="removeWord(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
-      <form class="addword" onsubmit="addWord(this.word); return false"><input name="word" maxlength="64" placeholder="${t('Нове слово', 'New word')}" autocomplete="off"><button class="chip on">${t('Додати', 'Add')}</button></form>
+      <form class="addword" onsubmit="addWord(this.word); return false"><input name="word" maxlength="64" placeholder="${t('webapp.new_word')}" autocomplete="off"><button class="chip on">${t('webapp.add')}</button></form>
     </div>
     ${m.filter_allow.length ? `<div class="card" style="margin-top:10px">
-      <div class="mcard" style="--hue:140"><span class="mi">✅</span><span class="txt"><b>${t('Винятки лайки й слюру', 'Swearing and slur exceptions')}</b>
-        <small>${t('Слова, які адмін позначив «↩️ Хибне спрацювання»: у цьому чаті вони пропускаються', 'Words an admin marked «↩️ False positive»: they pass in this chat')}</small></span></div>
+      <div class="mcard" style="--hue:140"><span class="mi">✅</span><span class="txt"><b>${t('webapp.swearing_and_slur_exceptions')}</b>
+        <small>${t('webapp.words_admin_marked_false_positive')}</small></span></div>
       <div class="words">${m.filter_allow.map((w) => `<button class="chip" onclick="removeAllowed(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
     </div>` : ''}
-    <div style="margin-top:10px">${mcard(30, '👋', t('Вітання новачків', 'Welcome message'), m.has_welcome ? t('Бот вітає кожного новачка вашою заготовкою (після капчі, якщо вона ввімкнена)', 'The bot greets every newcomer with your saved message (after the captcha when it is on)')
-      : t('Напишіть заготовку в групі й відповідайте на неї <code>/welcome</code>. <code>{name}</code> — ім’я новачка, <code>{group}</code> — назва групи, рядок <code>Назва | https://…</code> — кнопка', 'Write it in the group and answer it with <code>/welcome</code>. <code>{name}</code> is the newcomer, <code>{group}</code> the group, a line <code>Name | https://…</code> a button'), m.has_welcome ? modSwitch('welcome_on', m.welcome_on, true) : '')}</div>
-    <div style="margin-top:10px">${mcard(190, '🧹', t('Службові', 'Service messages'), t('Прибирає системні повідомлення: вхід/вихід, закріплення', 'Removes system messages: joins/leaves, pins'), modSwitch('service', m.service, true))}</div>
-    <h2>${t('Канал групи', 'The group’s channel')}</h2>
-    ${mcard(200, '💬', t('Перший коментар', 'First comment'), m.has_first_comment ? t('Бот залишає вашу заготовку під кожним новим постом каналу', 'The bot leaves your saved text under every new channel post')
-      : t('Напишіть заготовку в групі й відповідайте на неї <code>/firstcomment</code>', 'Write it in the group and answer it with <code>/firstcomment</code>'), m.has_first_comment ? modSwitch('first_comment_on', m.first_comment_on, true) : '')}
-    <div style="margin-top:10px">${mcard(50, '📌', t('Автовідкріплення', 'Auto-unpin'), t('Відкріплює пости каналу, які Telegram закріплює в групі сам. Боту потрібне право закріплювати', 'Unpins the channel posts Telegram pins in the group. The bot needs «Pin messages»'), modSwitch('autounpin', m.autounpin, true))}</div>
-    <h2>${t('Чат', 'Chat')}</h2>
-    ${mcard(260, '📣', '@everyone', t('Адмін пише <code>@all текст</code> — бот відмічає всіх, хто писав у групі (до 500 учасників). Бот зберігає лише ID; /out — не відмічати мене', 'An admin writes <code>@all text</code> and the bot mentions everyone who wrote here (groups up to 500). Only IDs are kept; /out opts out'), modSwitch('everyone', m.everyone, true))}
+    <div style="margin-top:10px">${mcard(30, '👋', t('webapp.welcome_message'), m.has_welcome ? t('webapp.bot_greets_every_newcomer_with')
+      : t('webapp.write_it_in_group_and'), m.has_welcome ? modSwitch('welcome_on', m.welcome_on, true) : '')}</div>
+    <div style="margin-top:10px">${mcard(190, '🧹', t('webapp.service_messages'), t('webapp.removes_system_messages_joins_leaves'), modSwitch('service', m.service, true))}</div>
+    <h2>${t('webapp.groups_channel')}</h2>
+    ${mcard(200, '💬', t('webapp.first_comment'), m.has_first_comment ? t('webapp.bot_leaves_your_saved_text')
+      : t('webapp.write_it_in_group_and_2'), m.has_first_comment ? modSwitch('first_comment_on', m.first_comment_on, true) : '')}
+    <div style="margin-top:10px">${mcard(50, '📌', t('webapp.auto_unpin'), t('webapp.unpins_channel_posts_telegram_pins_2'), modSwitch('autounpin', m.autounpin, true))}</div>
+    <h2>${t('webapp.chat')}</h2>
+    ${mcard(260, '📣', '@everyone', t('webapp.admin_writes_all_text_and'), modSwitch('everyone', m.everyone, true))}
     <div class="card" style="margin-top:10px">
-      <div class="mcard" style="--hue:100"><span class="mi">✍️</span><span class="txt"><b>${t('Власні команди', 'Own commands')}</b>
-        <small>${t('Відповідайте на повідомлення <code>/create назва</code> — і «назва» надсилатиме його. 👮 — лише адміни, 🔎 — будь-де в повідомленні', 'Answer a message with <code>/create name</code> and «name» sends it. 👮 — admins only, 🔎 — anywhere in a message')}</small></span></div>
+      <div class="mcard" style="--hue:100"><span class="mi">✍️</span><span class="txt"><b>${t('webapp.own_commands')}</b>
+        <small>${t('webapp.answer_message_with_create_name')}</small></span></div>
       ${m.custom.map((c) => `<div class="row"><span class="ico">${KIND_ICON[c.type] || '💬'}</span><span class="txt"><code>${esc(c.name)}</code></span>
         <button class="chip ${c.admin_only ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'admin_only', ${!c.admin_only})">👮</button>
         <button class="chip ${c.anywhere ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'anywhere', ${!c.anywhere})">🔎</button>
         <button class="chip" onclick="customFlag('${esc(c.name)}', 'delete', true)">🗑️</button></div>`).join('')}
     </div>
-    <h2>${t('Лоґ-канал', 'Log channel')}</h2>
+    <h2>${t('webapp.log_channel')}</h2>
     ${logCard(m)}
-    <p class="note">${t('Змінювати модерацію може адмін з правом «Видаляти повідомлення». Числа лімітів і нічний режим — у <code>/groupbot</code> → «🛡️ Модерація».',
-      'Moderation is changed by an admin with «Delete messages». Limit numbers and night mode are in <code>/groupbot</code> → «🛡️ Moderation».')}</p>`);
+    <p class="note">${t('webapp.moderation_is_changed_by_admin_2')}</p>`);
 }
 
 // ── Reactions ──
 function reactions(cid) {
   if (!current || current.id !== cid) return go('group', cid, true);
   const shown = current.settings.reactions, choices = [...current.palette, ...shown.filter((e) => !current.palette.includes(e))];
-  render(`<h2 style="margin-top:4px">😀 ${t('Реакції під відео', 'Reactions under videos')}</h2>
+  render(`<h2 style="margin-top:4px">😀 ${t('webapp.reactions_under_videos')}</h2>
     <div class="card">${preview()}<div class="emojis">${choices.map((e) => `<button class="${shown.includes(e) ? 'on' : ''}" onclick="pickEmoji('${esc(e)}')">${esc(e)}</button>`).join('')}</div></div>
-    <p class="note">${t(`До ${current.max_reactions} емодзі. Інше емодзі: <code>/reactions set 🐸 🍕</code> у групі.`, `Up to ${current.max_reactions} emoji. Another emoji: <code>/reactions set 🐸 🍕</code> in the group.`)}</p>
-    <div style="margin-top:12px"><button class="btn ghost" onclick="change({reactions: []})">🚫 ${t('Без реакцій', 'No reactions')}</button></div>`);
+    <p class="note">${t('webapp.up_to_emoji_another_emoji', { max_reactions: current.max_reactions })}</p>
+    <div style="margin-top:12px"><button class="btn ghost" onclick="change({reactions: []})">🚫 ${t('webapp.no_reactions')}</button></div>`);
 }
 function pickEmoji(emoji) {
   const shown = [...current.settings.reactions];
   if (shown.includes(emoji)) shown.splice(shown.indexOf(emoji), 1);
-  else if (shown.length >= current.max_reactions) { haptic('error'); return toast(t('Спершу приберіть одне.', 'Remove one first.'), true); }
+  else if (shown.length >= current.max_reactions) { haptic('error'); return toast(t('webapp.remove_one_first'), true); }
   else shown.push(emoji);
   change({ reactions: shown });
 }
 
 const SCREENS = { home, docs, groups, group, reactions, moderation, nosettings };
-document.documentElement.lang = lang;
 // Opened from a group's button («startapp=g<id>»): that group's settings at once.
-const start = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('open') || '').replace(/_(uk|en)$/, '');
+const start = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('open') || '').replace(/_[a-z]{2,3}$/, '');
 stack.push(['home']);
 if (/^g\d+$/.test(start) && inTelegram && API) { stack.push(['group', -Number(start.slice(1))]); }
 else if (start === 'docs') stack.push(['docs']);
 else if (start === 'groups' && inTelegram && API) stack.push(['groups']);
-show();
+loadTexts().then(show);
 </script>
 </body>
 </html>
