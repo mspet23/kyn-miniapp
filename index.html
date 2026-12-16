@@ -173,6 +173,7 @@
 .words:empty { display: none; }
 .words .chip { margin-left: 0; opacity: 1; padding: 0 10px; font-size: 14px; }
 .addword { display: flex; gap: 8px; padding: 0 14px 14px; }
+#wtext { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; line-height: 1.4; }
 .addword input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: transparent; color: inherit; font: inherit; }
 </style>
 </head>
@@ -296,6 +297,9 @@ const ERRORS = {
   needs_delete_right: () => t('webapp.moderation_is_changed_by_admin'),
   bot_needs_delete_right: () => t('webapp.give_bot_delete_messages_right'),
   no_welcome: () => t('webapp.save_welcome_first_welcome_in'),
+  bad_html: () => t('webapp.welcome_bad_html'),
+  bad_button: () => t('webapp.welcome_bad_button'),
+  welcome_too_long: () => t('webapp.welcome_too_long'),
   no_first_comment: () => t('webapp.save_text_first_firstcomment_in'),
   language_not_ready: () => t('webapp.language_check_is_not_ready'),
 };
@@ -588,9 +592,11 @@ async function change(changes, input, kind) {
     if (needsRight) toast(t('webapp.saved_give_bot_delete_messages'), true);
     else toast('✓ ' + t('webapp.saved'));
     try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+    return true;
   } catch (err) {
     haptic('error'); toast('⚠️ ' + t('webapp.error') + ': ' + errorText(err), true);
     if (err.data && err.data.settings) { current = err.data; }
+    return false;
   } finally { saving = false; redraw = true; show(); redraw = false; }
 }
 
@@ -697,8 +703,9 @@ function moderation(cid) {
         <small>${t('webapp.words_admin_marked_false_positive')}</small></span></div>
       <div class="words">${m.filter_allow.map((w) => `<button class="chip" onclick="removeAllowed(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
     </div>` : ''}
-    <div style="margin-top:10px">${mcard(30, '👋', t('webapp.welcome_message'), m.has_welcome ? t('webapp.bot_greets_every_newcomer_with')
-      : t('webapp.write_it_in_group_and'), m.has_welcome ? modSwitch('welcome_on', m.welcome_on, true) : '')}</div>
+    <div class="card" style="margin-top:10px">${mcard(30, '👋', t('webapp.welcome_message'), m.has_welcome ? t('webapp.bot_greets_every_newcomer_with')
+      : t('webapp.welcome_write_here'), m.has_welcome ? modSwitch('welcome_on', m.welcome_on, true) : '').replace('class="card mcard"', 'class="mcard"')}
+      <button class="row" onclick="go('welcome', ${cid})"><span class="ico">✏️</span><span class="txt">${t('webapp.welcome_edit')}</span><span class="chev">›</span></button></div>
     <div style="margin-top:10px">${mcard(190, '🧹', t('webapp.service_messages'), t('webapp.removes_system_messages_joins_leaves'), modSwitch('service', m.service, true))}</div>
     <h2>${t('webapp.groups_channel')}</h2>
     ${mcard(200, '💬', t('webapp.first_comment'), m.has_first_comment ? t('webapp.bot_leaves_your_saved_text')
@@ -720,6 +727,52 @@ function moderation(cid) {
 }
 
 // ── Reactions ──
+// ── Welcome: the text with {name}/{group}, buttons as title + link, the attached media, cleaning up ──
+let welcomeDraft = null;   // {cid, html, buttons}: what is typed and not saved yet (a redraw keeps it)
+const MEDIA_ICON = { photo: '🖼️', video: '🎬', animation: '🎞️', document: '📄', audio: '🎵', voice: '🎙️', sticker: '💟', video_note: '⭕' };
+function welcome(cid) {
+  if (!current || current.id !== cid) return go('group', cid, true);
+  const m = current.moderation, saved = m.welcome || { html: '', buttons: [], media: '' };
+  if (!welcomeDraft || welcomeDraft.cid !== cid) welcomeDraft = { cid, html: saved.html, buttons: saved.buttons.map((b) => [...b]) };
+  const d = welcomeDraft, timer = (sec) => (sec ? (sec < 3600 ? `${sec / 60} ${t('webapp.minutes_short')}` : `${sec / 3600} ${t('webapp.hour_short')}`) : t('webapp.never'));
+  render(`<h2 style="margin-top:4px">👋 ${t('webapp.welcome_message')}</h2>
+    ${mcard(30, '👋', t('webapp.welcome_message'), m.welcome ? t('webapp.bot_greets_every_newcomer_with') : t('webapp.welcome_write_here'),
+      m.welcome ? modSwitch('welcome_on', m.welcome_on, true) : '')}
+    <h2>${t('webapp.welcome_text')}</h2>
+    <div class="card pad">
+      <textarea id="wtext" rows="6" maxlength="4096" oninput="welcomeDraft.html = this.value">${esc(d.html)}</textarea>
+      <div class="words" style="padding:8px 0 0">${['{name}', '{group}'].map((v) => `<button class="chip" onclick="insertVar('${v}')">${v}</button>`).join('')}</div>
+      <p class="note" style="margin:6px 0 0">${t('webapp.welcome_vars_hint')}</p>
+    </div>
+    <h2>${t('webapp.welcome_buttons')}</h2>
+    <div class="card pad">
+      ${d.buttons.map(([title, url], i) => `<div class="addword" style="padding:0 0 8px">
+        <input placeholder="${t('webapp.button_title')}" maxlength="64" value="${esc(title)}" oninput="welcomeDraft.buttons[${i}][0] = this.value">
+        <input placeholder="${t('webapp.button_url')}" maxlength="256" value="${esc(url)}" inputmode="url" oninput="welcomeDraft.buttons[${i}][1] = this.value">
+        <button class="chip" onclick="welcomeDraft.buttons.splice(${i}, 1); redraw = true; show(); redraw = false">✕</button></div>`).join('')}
+      ${d.buttons.length < 8 ? `<button class="btn ghost" onclick="welcomeDraft.buttons.push(['', '']); redraw = true; show(); redraw = false">➕ ${t('webapp.add_button')}</button>` : ''}
+    </div>
+    <div style="margin-top:12px"><button class="btn" onclick="saveWelcome(${cid})">💾 ${t('webapp.save_welcome')}</button></div>
+    <h2>📎 ${t('webapp.media')}</h2>
+    <div class="card">${saved.media ? `<div class="row" style="cursor:auto"><span class="ico">${MEDIA_ICON[saved.media] || '📎'}</span>
+        <span class="txt">${t('webapp.welcome_media_attached')}</span></div>
+      <button class="row warn" onclick="change({welcome_media_off: true}, null, 'moderation')"><span class="ico">🗑️</span><span class="txt">${t('webapp.remove_media')}</span></button>` : ''}
+      <div class="pad muted">${t('webapp.welcome_media_hint')}</div></div>
+    <h2>🧹 ${t('webapp.welcome_clean')}</h2>
+    ${mcard(190, '🧹', t('webapp.welcome_clean'), t('webapp.welcome_clean_hint'), modSwitch('welcome_clean', m.welcome_clean, true))}
+    <div class="card" style="margin-top:10px"><div class="pad"><b>${t('webapp.welcome_delete_after')}</b></div>
+      <div class="seg seg3">${m.welcome_timers.map((sec) => `<button class="${m.welcome_delete_after === sec ? 'on' : ''}" onclick="change({welcome_delete_after: ${sec}}, null, 'moderation')">${timer(sec)}</button>`).join('')}</div></div>`);
+}
+function insertVar(v) {
+  const box = document.getElementById('wtext');
+  const at = box.selectionStart ?? box.value.length;
+  box.value = box.value.slice(0, at) + v + box.value.slice(box.selectionEnd ?? at);
+  box.focus(); box.selectionStart = box.selectionEnd = at + v.length; welcomeDraft.html = box.value;
+}
+async function saveWelcome(cid) {
+  const d = welcomeDraft;
+  if (await change({ welcome_text: { html: d.html, buttons: d.buttons } }, null, 'moderation')) { welcomeDraft = null; redraw = true; show(); redraw = false; }
+}
 function reactions(cid) {
   if (!current || current.id !== cid) return go('group', cid, true);
   const shown = current.settings.reactions, choices = [...current.palette, ...shown.filter((e) => !current.palette.includes(e))];
@@ -741,7 +794,7 @@ function outside() {
   render(`<div class="center"><div class="logo-big">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div><h2>KYN Media</h2><p>${t('webapp.only_in_telegram')}</p>
     <a class="btn" style="max-width:280px;margin:18px auto 0" href="https://t.me/${esc(CFG.bot)}">${t('webapp.open_bot_in_telegram', { BOT: '@' + esc(CFG.bot) })}</a></div>`);
 }
-const SCREENS = { home, docs, groups, group, reactions, moderation, nosettings, outside };
+const SCREENS = { home, docs, groups, group, reactions, moderation, welcome, nosettings, outside };
 // Opened from a group's button («startapp=g<id>»): that group's settings at once.
 const start = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('open') || '').replace(/_[a-z]{2,3}$/, '');
 stack.push([inTelegram ? 'home' : 'outside']);
