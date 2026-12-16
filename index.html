@@ -158,7 +158,7 @@
     font-size: 15px; display: flex; align-items: center; justify-content: center; line-height: 1; opacity: .55; }
   .chip.on { opacity: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
   .center { text-align: center; color: var(--hint); padding: 50px 20px; }
-  .center .logo-big { font-size: 44px; } .center h2 { color: var(--text); margin: 10px 0 6px; font-size: 20px; } a.btn { text-decoration: none; box-sizing: border-box; }
+  .center .logo-big { font-size: 44px; width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; } .center .logo-big img { width: 100%; height: 100%; object-fit: cover; } .center h2 { color: var(--text); margin: 10px 0 6px; font-size: 20px; } a.btn { text-decoration: none; box-sizing: border-box; }
   details.q { padding: 0 16px; } details.q + details.q { box-shadow: inset 0 1px 0 var(--line); }
   details.q summary { cursor: pointer; padding: 14px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
   details.q summary::after { content: "›"; color: var(--hint); transition: transform .15s; }
@@ -738,7 +738,7 @@ function pickEmoji(emoji) {
 
 // Opened in an ordinary browser (no signed launch data): only a way into Telegram.
 function outside() {
-  render(`<div class="center"><div class="logo-big">⬇️</div><h2>KYN Media</h2><p>${t('webapp.only_in_telegram')}</p>
+  render(`<div class="center"><div class="logo-big">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div><h2>KYN Media</h2><p>${t('webapp.only_in_telegram')}</p>
     <a class="btn" style="max-width:280px;margin:18px auto 0" href="https://t.me/${esc(CFG.bot)}">${t('webapp.open_bot_in_telegram', { BOT: '@' + esc(CFG.bot) })}</a></div>`);
 }
 const SCREENS = { home, docs, groups, group, reactions, moderation, nosettings, outside };
