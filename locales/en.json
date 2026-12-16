@@ -133,6 +133,8 @@
  "webapp.commands_work_without_mini_app": "Commands work without the Mini App too: send <code>/help</code> in the chat with the bot.",
  "webapp.group_settings_are_not_connected": "Group settings are not connected here yet. For now use <code>/groupbot</code> in the group.",
  "webapp.open_this_page_from_bot": "Open this page from the bot in Telegram to change group settings.",
+ "webapp.only_in_telegram": "This app works only inside Telegram. Open it from the bot.",
+ "webapp.open_bot_in_telegram": "Open {BOT}",
  "webapp.bot_is_not_admin_no": "the bot is not an admin: no link deletion, no captcha",
  "webapp.looking_for_your_groups": "Looking for your groups…",
  "webapp.groups_where_you_are_admin": "Groups where you are an admin and the bot is in show up here. Add the bot to a group with the button above.",

@@ -133,6 +133,8 @@
  "webapp.commands_work_without_mini_app": "Команди робят і без міні-аппа: напишіт <code>/help</code> у чаті з ботом.",
  "webapp.group_settings_are_not_connected": "Налаштуванє ґруп туй ще не підключили. Поки беріт <code>/groupbot</code> у ґрупі.",
  "webapp.open_this_page_from_bot": "Відчиніт ту сторінку з бота в Telegram, аби міняти налаштуванє ґруп.",
+ "webapp.only_in_telegram": "Тота програмка робит лиш у Telegram. Відчиніт її з бота.",
+ "webapp.open_bot_in_telegram": "Відчинити {BOT}",
  "webapp.bot_is_not_admin_no": "бот не адмін: посиланє не стирає, капчі нема",
  "webapp.looking_for_your_groups": "Шукаю Ваші ґрупи…",
  "webapp.groups_where_you_are_admin": "Туй будут ґрупи, де Ви адмін і є бот. Додайте бота в ґрупу кнопкою зверху.",
