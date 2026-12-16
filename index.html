@@ -45,15 +45,17 @@
   header { position: relative; }
   header .lang { margin-left: auto; border: 0; background: var(--soft); border-radius: 999px; padding: 5px 9px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; color: inherit; }
   .flag { width: 28px; height: 28px; object-fit: contain; display: block; }
-  .langmenu { position: absolute; right: 0; top: 58px; z-index: 5; background: var(--card, #1c1c1e); border: 1px solid var(--soft); border-radius: 16px; padding: 6px; min-width: 190px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .langmenu { position: absolute; right: 0; top: 58px; z-index: 5; background: var(--card, #1c1c1e); border: 1px solid var(--soft); border-radius: 16px; padding: 6px; min-width: 190px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    transform-origin: top right; opacity: 0; transform: translateY(-6px) scale(.98); visibility: hidden; pointer-events: none;
+    transition: opacity .16s cubic-bezier(.16, 1, .3, 1), transform .16s cubic-bezier(.16, 1, .3, 1), visibility 0s .16s; }
+  .langmenu.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
   .langmenu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: inherit; padding: 8px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; text-align: left; }
   .langmenu button.on, .langmenu button:hover { background: var(--soft); }
   .langmenu .tick { margin-left: auto; }
 
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tile { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; border: 0; text-align: left; cursor: pointer; border-radius: 20px; padding: 14px; min-height: 112px; display: flex; flex-direction: column;
-    background: color-mix(in srgb, hsl(var(--hue) 80% 58%) 18%, var(--card)); transition: transform .14s; }
-  .tile:active { transform: scale(.97); }
+    background: color-mix(in srgb, hsl(var(--hue) 80% 58%) 18%, var(--card)); }
   .tile .big { font-size: 28px; margin-bottom: auto; padding-bottom: 10px; }
   .tile b { font-size: 15.5px; }
   .tile small { color: color-mix(in srgb, var(--text) 66%, transparent); font-size: 13px; }
@@ -129,10 +131,15 @@
     -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
   .docnav.end { -webkit-mask-image: none; mask-image: none; }
   .docnav::-webkit-scrollbar { display: none; } .docnav.drag { cursor: grabbing; } .docnav.drag a { pointer-events: none; }
-  /* A mouse has no swipe: a thin scrollbar shows the row goes on */
-  @media (pointer: fine) { .docnav { scrollbar-width: thin; padding-bottom: 6px; } .docnav::-webkit-scrollbar { display: block; height: 5px; }
-    .docnav::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; } }
+  /* Wide screens: the chips wrap onto lines, nothing to scroll */
+  @media (min-width: 600px) { .docnav { flex-wrap: wrap; overflow: visible; cursor: auto; -webkit-mask-image: none; mask-image: none; } }
   .docnav a { flex: none; padding: 6px 11px; border-radius: 99px; background: var(--card); color: var(--text); text-decoration: none; font-size: 14px; white-space: nowrap; }
+  /* Press feedback: only transform and opacity move, so it stays on the GPU */
+  :is(.tile, .row, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang, .langmenu button, .switch) { transition: transform .12s ease-out, opacity .12s ease-out; }
+  :is(.tile, .row, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang, .langmenu button, .switch):active { transform: scale(.97); }
+  @media (hover: hover) { :is(.tile, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang):hover { opacity: .85; } }
+  .doc.fade { animation: fade .15s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
   .doc { padding: 14px 16px; margin-bottom: 10px; scroll-margin-top: 110px; } .doc h3 { margin: 0 0 8px; font-size: 17px; }
   .doc p, .doc li { line-height: 1.45; } .doc ul { padding-left: 20px; margin: 6px 0; } .doc p { margin: 6px 0; }
   .cmd { padding: 9px 0; border-top: 1px solid var(--line); } .cmd:first-of-type { border-top: 0; }
@@ -301,7 +308,7 @@ function home() {
       <div class="logo">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div>
       <div><h1>KYN Media</h1><p>${esc(BOT)}</p></div>
       <button class="lang" onclick="toggleLangMenu()" aria-label="${esc(t('webapp.language'))}">${flag(lang)}<span>▾</span></button>
-      <div class="langmenu" id="langmenu" hidden>${LANGS.map((code) => `<button class="${code === lang ? 'on' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>${code === lang ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
+      <div class="langmenu" id="langmenu">${LANGS.map((code) => `<button class="${code === lang ? 'on' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>${code === lang ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
     </header>
     <div class="tiles">
       <button class="tile" style="--hue:212" onclick="go('docs')"><span class="big">📖</span><b>${t('webapp.how_to_use')}</b><small>${t('webapp.every_feature_and_command')}</small></button>
@@ -316,7 +323,12 @@ function home() {
 // Flags drawn as pictures (an emoji flag shows as two letters on Windows; Hutsul is the Ivano-Frankivsk flag).
 const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png' };
 const flag = (code) => (FLAGS[code] ? `<img class="flag" alt="${esc(code)}" src="${FLAGS[code]}">` : `<b>${esc(langText(code, 'webapp.lang_short'))}</b>`);
-function toggleLangMenu() { const menu = document.getElementById('langmenu'); if (menu) menu.hidden = !menu.hidden; }
+function toggleLangMenu(close) { const menu = document.getElementById('langmenu'); if (menu) menu.classList.toggle('open', close ? false : undefined); }
+document.addEventListener('click', (e) => { if (!e.target.closest('#langmenu, header .lang')) toggleLangMenu(true); });
+// A light tap under the finger for every button, chip, switch and language.
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button, a, .switch, summary')) { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (err) {} }
+}, { passive: true });
 function switchLang(code) { lang = LANGS.includes(code) ? code : nextLang(); store.set('kyn-lang', lang); document.documentElement.lang = lang; show(); }
 function openTg(url) { if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return false; } return true; }
 
@@ -424,7 +436,10 @@ function docs() {
     <div class="center muted" id="docnone" hidden>${t('webapp.nothing_found')}</div>
     <p class="note">${t('webapp.commands_work_without_mini_app')}</p>`);
   sideScroll(document.querySelector('.docnav'));
+  document.querySelectorAll('.doc').forEach(fadeIn);
 }
+// Restart the 150 ms fade on a command card (when the page opens and when the search shows it again).
+function fadeIn(el) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
 // The chip row: swipe on a phone; on a computer the mouse wheel and dragging scroll it sideways.
 function sideScroll(row) {
   if (!row) return;
@@ -449,6 +464,7 @@ function docFilter(query) {
   document.querySelectorAll('.doc').forEach((section) => {
     const text = section.textContent.toLowerCase();
     const hit = words.every((w) => text.includes(w));
+    if (hit && section.hidden) fadeIn(section);
     section.hidden = !hit; shown += hit;
     section.querySelectorAll('.cmd').forEach((c) => { c.hidden = words.length && hit && !words.every((w) => c.textContent.toLowerCase().includes(w)) && !words.every((w) => section.querySelector('h3').textContent.toLowerCase().includes(w)); });
   });
