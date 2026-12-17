@@ -123,6 +123,8 @@
   @keyframes slide { from { opacity: 0; transform: translateY(-8px); } }
   .acc-body { box-shadow: inset 0 1px 0 var(--line); }
   .seg3 { grid-template-columns: 1fr 1fr 1fr; }
+  .fmode button { padding: 9px 6px; font-size: 13.5px; line-height: 1.2; }
+  .fhint { margin: 0; padding: 0 14px 12px; font-size: 12.5px; color: var(--hint); line-height: 1.35; }
   /* Docs: every section open, a search and a row of section chips that stays on top */
   .docbar { position: sticky; top: 0; z-index: 5; margin: 0 -16px 10px; padding: 8px 16px 6px; background: var(--bg); }
   .docbar input { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
@@ -642,9 +644,20 @@ function customFlag(name, flag, value) {
   if (flag === 'delete' && !confirm(t('webapp.delete_command', { name }))) return;
   change({custom: {name, [flag]: value}}, null, 'moderation');
 }
-function actionSeg(name, value) {
-  return `<div class="card seg" style="margin-top:6px">${[['delete', t('webapp.delete')], ['warn', t('webapp.warning')]].map(([v, label]) =>
-    `<button class="${value === v ? 'on' : ''}" onclick="change({${name}: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>`;
+// One look for the three message filters: Off · Delete · Delete + warning, and what the chosen one does.
+const FILTER_MODES = () => [['off', t('webapp.off_2')], ['delete', t('webapp.delete_2')], ['warn', t('webapp.mode_delete_warn')]];
+function filterSeg(mode, pick, disabled) {
+  return `<div class="seg seg3 fmode" style="padding-top:0">${FILTER_MODES().map(([v, label]) =>
+    `<button class="${mode === v ? 'on' : ''}" ${disabled && v !== 'off' ? 'disabled' : ''} onclick="${pick(v)}">${label}</button>`).join('')}</div>
+    <p class="fhint">${{off: t('webapp.filter_hint_off'), delete: t('webapp.filter_hint_delete'), warn: t('webapp.filter_hint_warn')}[mode]}</p>`;
+}
+function wordFilter(key, hue, icon, title, hint) {
+  const m = current.moderation, mode = !m[key] ? 'off' : (m[key + '_action'] === 'warn' ? 'warn' : 'delete');
+  const pick = (v) => v === 'off' ? `change({${key}: false}, null, 'moderation')`
+    : `change({${key}: true, ${key}_action: '${v}'}, null, 'moderation')`;
+  return `<div class="card" style="margin-top:10px">
+    <div class="mcard" style="--hue:${hue}"><span class="mi">${icon}</span><span class="txt"><b>${title}</b><small>${hint}</small></span></div>
+    ${filterSeg(mode, pick)}</div>`;
 }
 function addWord(input) {
   const word = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -668,7 +681,6 @@ function moderation(cid) {
   if (!current || current.id !== cid) return go('group', cid, true);
   const m = current.moderation, s = current.settings, filters = FILTERS();
   const onCount = filters.filter(([k]) => m[k]).length;
-  const modes = [['off', t('webapp.off_2')], ['warn', t('webapp.warn')], ['delete', t('webapp.delete_2')]];
   render(`
     <header>${avatarHtml(current.id, current.title, true)}<div><h1>${t('webapp.protection_and_moderation')}</h1><p>${esc(current.title)}</p></div></header>
     ${mcard(150, '🛡️', t('webapp.moderation_is_on'),
@@ -682,16 +694,14 @@ function moderation(cid) {
     <div class="card" style="margin-top:10px">
       <div class="mcard" style="--hue:0"><span class="mi">🗣️</span><span class="txt"><b>${t('webapp.russian_language')}</b>
         <small>${m.language_ready ? t('webapp.mixed_language_quotes_links_and') : t('webapp.language_check_is_not_ready_2')}</small></span></div>
-      <div class="seg seg3" style="padding-top:0">${modes.map(([v, label]) => `<button class="${m.ru === v ? 'on' : ''}" ${!m.language_ready && v !== 'off' ? 'disabled' : ''} onclick="change({ru: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>
+      ${filterSeg(m.ru, (v) => `change({ru: '${v}'}, null, 'moderation')`, !m.language_ready)}
     </div>
     <div style="margin-top:10px">${mcard(40, '🧩', t('webapp.captcha'), t('webapp.newcomer_is_muted_until_they'), modSwitch('captcha', s.captcha))}</div>
     ${s.captcha ? `<div class="card seg" style="margin-top:6px">${[[false, t('webapp.press_emoji')], [true, t('webapp.sum_4_7')]].map(([v, label]) =>
       `<button class="${!!m.captcha_math === v ? 'on' : ''}" onclick="change({captcha_math: ${v}}, null, 'moderation')">${label}</button>`).join('')}</div>` : ''}
     <div style="margin-top:10px">${mcard(280, '🎣', t('webapp.anti_scam'), t('webapp.filters_t_me_invites_hidden'), modSwitch('antiscam', m.antiscam, true))}</div>
-    <div style="margin-top:10px">${mcard(30, '🧂', t('webapp.swearing'), t('webapp.deletes_swear_words_hidden_ones'), modSwitch('profanity', m.profanity, true))}</div>
-    ${m.profanity ? actionSeg('profanity_action', m.profanity_action) : ''}
-    <div style="margin-top:10px">${mcard(340, '🤬', t('webapp.slurs'), t('webapp.deletes_insults_to_groups_of_2'), modSwitch('slurs', m.slurs, true))}</div>
-    ${m.slurs ? actionSeg('slurs_action', m.slurs_action) : ''}
+    ${wordFilter('profanity', 30, '🧂', t('webapp.swearing'), t('webapp.deletes_swear_words_hidden_ones'))}
+    ${wordFilter('slurs', 340, '🤬', t('webapp.slurs'), t('webapp.deletes_insults_to_groups_of_2'))}
     <div class="card" style="margin-top:10px">
       <div class="mcard" style="--hue:10"><span class="mi">🚫</span><span class="txt"><b>${t('webapp.stop_words')}</b>
         <small>${t('webapp.this_chats_own_words_message')}</small></span></div>

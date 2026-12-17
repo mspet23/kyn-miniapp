@@ -1,4 +1,8 @@
 {
+ "webapp.mode_delete_warn": "Delete + warning",
+ "webapp.filter_hint_off": "The filter is off.",
+ "webapp.filter_hint_delete": "The message disappears quietly, with no warning in the chat.",
+ "webapp.filter_hint_warn": "The message disappears and its author gets a warning. 3 warnings in a day mean a 1-hour mute (one counter for all filters).",
  "webapp.open_mini_app_again_from": "Open the Mini App again from the bot.",
  "webapp.you_are_not_admin_of": "You are not an admin of this group.",
  "webapp.for_captcha_give_bot_ban": "For the captcha, give the bot the «Ban users» right.",

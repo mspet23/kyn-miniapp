@@ -1,4 +1,8 @@
 {
+ "webapp.mode_delete_warn": "Стирати + упімнутє",
+ "webapp.filter_hint_off": "Фільтер вимкнений.",
+ "webapp.filter_hint_delete": "Повідомлєнє зникає тихо, без упімнутя в чаті.",
+ "webapp.filter_hint_warn": "Повідомлєнє зникає, автор дістає упімнутє. 3 упімнутя за добу — мут на годину (лічильник один на всі фільтри).",
  "webapp.open_mini_app_again_from": "Відчиніт міні-апп ще раз з бота.",
  "webapp.you_are_not_admin_of": "Ви не адмін тої ґрупи.",
  "webapp.for_captcha_give_bot_ban": "Для капчі дайте боту право «Блокувати користувачів».",
