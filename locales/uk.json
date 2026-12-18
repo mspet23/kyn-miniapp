@@ -21,6 +21,7 @@
  "webapp.add_bot_to_group": "Додати бота в групу",
  "webapp.videos_from_links_in_group": "Відео з посилань у групі приходитимуть самі",
  "webapp.everything_also_works_with_plain": "Усе можна робити й звичайними командами в чаті з ботом: міні-апп лише зручніший.",
+ "webapp.more_limits": "⭐ Більше лімітів",
  "webapp.videos_without_watermarks": "Відео без водяних знаків",
  "webapp.send_link_to_bot_in": "Надішліть посилання боту в особисті або в групу, де він є, і отримаєте відео чи фото.",
  "webapp.youtube_video_or_audio_your": "YouTube: на вибір відео або аудіо.",

@@ -21,6 +21,7 @@
  "webapp.add_bot_to_group": "Add the bot to a group",
  "webapp.videos_from_links_in_group": "Videos from links in the group will come by themselves",
  "webapp.everything_also_works_with_plain": "Everything also works with plain commands in the chat: the Mini App is just handier.",
+ "webapp.more_limits": "⭐ More limits",
  "webapp.videos_without_watermarks": "Videos without watermarks",
  "webapp.send_link_to_bot_in": "Send a link to the bot in private or in a group it is in, and get the video or photos.",
  "webapp.youtube_video_or_audio_your": "YouTube: video or audio, your choice.",

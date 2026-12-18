@@ -324,7 +324,8 @@ function home() {
         <b>➕ ${t('webapp.add_bot_to_group')}</b><small>${t('webapp.videos_from_links_in_group')}</small></a>
     </div>
     ${settingsOn ? `<h2>👥 ${t('webapp.my_groups')}</h2><div class="card" id="home-groups"></div>` : ''}
-    <p class="note">${t('webapp.everything_also_works_with_plain')}</p>`);
+    <p class="note">${t('webapp.everything_also_works_with_plain')}</p>
+    <p class="note"><a href="https://t.me/${esc(CFG.bot)}?start=limits" onclick="return openTg(this.href)">${t('webapp.more_limits')}</a></p>`);
   if (settingsOn) loadHomeGroups();
 }
 // Flags drawn as pictures (an emoji flag shows as two letters on Windows; Hutsul is the Ivano-Frankivsk flag).
