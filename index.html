@@ -52,6 +52,8 @@
   .langmenu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: inherit; padding: 8px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; text-align: left; }
   .langmenu button.on, .langmenu button:hover { background: var(--soft); }
   .langmenu .tick { margin-left: auto; }
+  .langmenu button.sub { padding-left: 26px; font-size: 14px; }
+  .langmenu button.sub::before { content: '↳'; opacity: .5; margin-right: -4px; }
 
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tile { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; border: 0; text-align: left; cursor: pointer; border-radius: 20px; padding: 14px; min-height: 112px; display: flex; flex-direction: column;
@@ -352,7 +354,7 @@ function home() {
       <div class="logo">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div>
       <div><h1>KYN Media</h1><p>${esc(BOT)}</p></div>
       <button class="lang" onclick="toggleLangMenu()" aria-label="${esc(t('webapp.language'))}">${flag(lang)}<span>▾</span></button>
-      <div class="langmenu" id="langmenu">${LANGS.map((code) => `<button class="${code === lang ? 'on' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>${code === lang ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
+      <div class="langmenu" id="langmenu">${LANGS.map((code) => `<button class="${code === lang ? 'on' : ''}${DIALECTS[code] ? ' sub' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>${code === lang ? '<span class="tick">✓</span>' : ''}</button>`).join('')}</div>
     </header>
     <div class="tiles">
       <button class="tile" style="--hue:212" onclick="go('docs')"><span class="big">📖</span><b>${t('webapp.how_to_use')}</b><small>${t('webapp.every_feature_and_command')}</small></button>
@@ -365,8 +367,9 @@ function home() {
     <p class="note"><a href="https://t.me/${esc(CFG.bot)}?start=limits" onclick="return openTg(this.href)">${t('webapp.more_limits')}</a></p>`);
   if (settingsOn) loadHomeGroups();
 }
-// Flags drawn as pictures (an emoji flag shows as two letters on Windows; Hutsul is the Ivano-Frankivsk flag).
-const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png' };
+// Flags drawn as pictures (an emoji flag shows as two letters on Windows): the Hutsul and the Zakarpattia flags for the two speeches of Ukrainian.
+const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png', zak: 'flags/zak.png' };
+const DIALECTS = { hts: 'uk', zak: 'uk' };   // shown under Ukrainian, never as languages of their own
 const flag = (code) => (FLAGS[code] ? `<img class="flag" alt="${esc(code)}" src="${FLAGS[code]}">` : `<b>${esc(langText(code, 'webapp.lang_short'))}</b>`);
 function toggleLangMenu(close) { const menu = document.getElementById('langmenu'); if (menu) menu.classList.toggle('open', close ? false : undefined); }
 document.addEventListener('click', (e) => { if (!e.target.closest('#langmenu, header .lang')) toggleLangMenu(true); });
