@@ -296,10 +296,19 @@ let placeTimer = 0;
 window.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 250); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace(); });
 window.addEventListener('pagehide', savePlace);
+// No longer an admin there (rights taken away, removed from the group, the group is gone): back to the
+// home screen cleanly, with a short note, instead of an error page or a stale saved place.
+function lostGroup(err, always) {
+  if (err && !always && !['not_admin', 'bad_group', 'no_right'].includes(err.message)) return false;
+  current = null; bansState = null;
+  stack.length = 0; stack.push(['home']); show();
+  return true;
+}
+const can = (part) => !!(current && current.rights && current.rights.includes(part));
 // A group screen opened without its data (restored after the Mini App was closed): load it, then draw it.
 async function needGroup(cid) {
   render(loading(t('webapp.loading')));
-  try { current = await call('/api/group?id=' + cid); } catch (err) { return go('group', cid, true); }
+  try { current = await call('/api/group?id=' + cid); } catch (err) { return lostGroup(err, true); }
   if (current.id !== cid) return go('group', current.id, true);
   show();
 }
@@ -571,7 +580,7 @@ function switchRow([name, icon, title, hint]) {
 async function group(cid) {
   if (!current || current.id !== cid) {
     render(loading(t('webapp.loading')));
-    try { current = await call('/api/group?id=' + cid); } catch (err) { return render(`<div class="center">${esc(errorText(err))}</div>`); }
+    try { current = await call('/api/group?id=' + cid); } catch (err) { return lostGroup(err) || render(`<div class="center">${esc(errorText(err))}</div>`); }
   }
   const s = current.settings, b = current.bot, sw = SWITCHES();
   render(`
@@ -579,7 +588,7 @@ async function group(cid) {
     <div class="card"><div class="row" style="cursor:default"><span class="ico">🤖</span><span class="txt">${t('webapp.bot_is_admin')}
       ${b.admin ? '' : `<small class="warn">${t('webapp.group_name_administrators_add_bot')}</small>`}</span>
       <span class="badge ${b.admin ? 'ok' : 'no'}">${b.admin ? t('webapp.yes') : t('webapp.no')}</span></div></div>
-    ${current.language && current.language.switch ? `
+    ${can('settings') ? `${current.language && current.language.switch ? `
     <h2>${t('webapp.group_language')}</h2>
     <div class="card"><div class="seg">${current.language.available.map((code) => `<button class="${current.language.current === code ? 'on' : ''}" onclick="change({lang: '${esc(code)}'})">${esc(langText(code, 'webapp.lang_name'))}</button>`).join('')}</div></div>
     <p class="note">${t('webapp.group_language_note')}</p>` : ''}
@@ -598,9 +607,9 @@ async function group(cid) {
     <div class="card">${preview()}${sw.look.map(switchRow).join('')}
       <button class="row" onclick="go('reactions', ${cid})"><span class="ico">😀</span><span class="txt">${t('webapp.reactions_under_videos')}<small>${s.reactions.length ? esc(s.reactions.join(' ')) : t('webapp.off')}</small></span><span class="chev">›</span></button></div>
     <div class="seg" style="padding:10px 0 0"><button onclick="change({preset: 'minimal'})">✨ ${t('webapp.minimal')}</button><button onclick="change({preset: 'defaults'})">↩️ ${t('webapp.defaults')}</button></div>`
-    : `<div class="card pad gap" style="margin-top:10px"><span class="muted">${t('webapp.media_off_bot_does_not')}</span></div>`}
+    : `<div class="card pad gap" style="margin-top:10px"><span class="muted">${t('webapp.media_off_bot_does_not')}</span></div>`}` : ''}
     <h2>${t('webapp.protection_and_moderation')}</h2>
-    <div class="card"><button class="row" onclick="go('moderation', ${cid})"><span class="ico">🛡️</span><span class="txt">${t('webapp.moderation')}<small>${esc(moderationSummary())}</small></span><span class="chev">›</span></button></div>
+    <div class="card"><button class="row" onclick="go('moderation', ${cid})"><span class="ico">🛡️</span><span class="txt">${t('webapp.moderation')}<small>${can('moderation') ? esc(moderationSummary()) : t('webapp.welcome_message')}</small></span><span class="chev">›</span></button></div>
     <p class="note">${t('webapp.changes_save_at_once_same')}</p>`);
 }
 function preview() {
@@ -625,6 +634,7 @@ async function change(changes, input, kind) {
     try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
     return true;
   } catch (err) {
+    if (lostGroup(err)) return false;
     haptic('error'); toast('⚠️ ' + t('webapp.error') + ': ' + errorText(err), true);
     if (err.data && err.data.settings) { current = err.data; }
     return false;
@@ -708,11 +718,12 @@ function logEvent(name, input) {
 }
 function moderation(cid) {
   if (!current || current.id !== cid) return needGroup(cid);
+  if (!(can('settings') || can('moderation'))) return lostGroup();
   const m = current.moderation, s = current.settings, filters = FILTERS();
   const onCount = filters.filter(([k]) => m[k]).length;
   render(`
     <header>${avatarHtml(current.id, current.title, true)}<div><h1>${t('webapp.protection_and_moderation')}</h1><p>${esc(current.title)}</p></div></header>
-    ${mcard(150, '🛡️', t('webapp.moderation_is_on'),
+    ${can('moderation') ? `${mcard(150, '🛡️', t('webapp.moderation_is_on'),
       m.enabled ? t('webapp.turn_it_off_every_filter')
         : t('webapp.paused_filters_rest_settings_are'), modSwitch('enabled', m.enabled, true))}
     <div class="card" style="margin-top:10px"><details class="acc" ${autoOpen ? 'open' : ''} ontoggle="autoOpen = this.open">
@@ -741,8 +752,8 @@ function moderation(cid) {
       <div class="mcard" style="--hue:140"><span class="mi">✅</span><span class="txt"><b>${t('webapp.swearing_and_slur_exceptions')}</b>
         <small>${t('webapp.words_admin_marked_false_positive')}</small></span></div>
       <div class="words">${m.filter_allow.map((w) => `<button class="chip" onclick="removeAllowed(${esc(JSON.stringify(w))})">${esc(w)} ✕</button>`).join('')}</div>
-    </div>` : ''}
-    <div class="card" style="margin-top:10px">${mcard(30, '👋', t('webapp.welcome_message'), m.has_welcome ? t('webapp.bot_greets_every_newcomer_with')
+    </div>` : ''}` : ''}
+    ${can('settings') ? `<div class="card" style="margin-top:10px">${mcard(30, '👋', t('webapp.welcome_message'), m.has_welcome ? t('webapp.bot_greets_every_newcomer_with')
       : t('webapp.welcome_write_here'), m.has_welcome ? modSwitch('welcome_on', m.welcome_on, true) : '').replace('class="card mcard"', 'class="mcard"')}
       <button class="row" onclick="go('welcome', ${cid})"><span class="ico">✏️</span><span class="txt">${t('webapp.welcome_edit')}</span><span class="chev">›</span></button></div>
     <div style="margin-top:10px">${mcard(190, '🧹', t('webapp.service_messages'), t('webapp.removes_system_messages_joins_leaves'), modSwitch('service', m.service, true))}</div>
@@ -759,14 +770,14 @@ function moderation(cid) {
         <button class="chip ${c.admin_only ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'admin_only', ${!c.admin_only})">👮</button>
         <button class="chip ${c.anywhere ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'anywhere', ${!c.anywhere})">🔎</button>
         <button class="chip" onclick="customFlag('${esc(c.name)}', 'delete', true)">🗑️</button></div>`).join('')}
-    </div>
-    <h2>🚫 ${t('webapp.banned_members')}</h2>
+    </div>` : ''}
+    ${can('moderation') ? `<h2>🚫 ${t('webapp.banned_members')}</h2>
     <div class="card"><button class="row" onclick="bansState = null; go('bans', ${cid})"><span class="ico">🚫</span><span class="txt">${t('webapp.banned_members')}<small>${t('webapp.banned_members_hint')}</small></span><span class="chev">›</span></button></div>
     <div style="margin-top:10px">${mcard(20, '✍️', t('webapp.appeals'), t('webapp.appeals_hint'), modSwitch('appeals', m.appeals, true))}</div>
     ${m.appeals ? `<div class="card seg" style="margin-top:6px">${[['log', t('webapp.appeals_to_log')], ['admin', t('webapp.appeals_to_admin')]].map(([v, label]) =>
       `<button class="${(m.appeals_to || 'log') === v ? 'on' : ''}" onclick="change({appeals_to: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>` : ''}
     <h2>${t('webapp.log_channel')}</h2>
-    ${logCard(m)}
+    ${logCard(m)}` : ''}
     <p class="note">${t('webapp.moderation_is_changed_by_admin_2')}</p>`);
 }
 
@@ -774,12 +785,13 @@ function moderation(cid) {
 let bansState = null;   // {cid, q, data | error}
 async function loadBans(cid, q) {
   try { bansState = { cid, q, data: await call('/api/bans?id=' + cid + '&q=' + encodeURIComponent(q || '')) }; }
-  catch (err) { bansState = { cid, q, error: errorText(err) }; }
+  catch (err) { if (lostGroup(err)) return; bansState = { cid, q, error: errorText(err) }; }
   const [screen] = stack[stack.length - 1];
   if (screen === 'bans') bans(cid);
 }
 function bans(cid) {
   if (!current || current.id !== cid) return needGroup(cid);
+  if (!can('moderation')) return lostGroup();
   if (!bansState || bansState.cid !== cid) { render(loading(t('webapp.loading'))); loadBans(cid, ''); return; }
   const d = bansState.data, date = (ts) => new Date(ts * 1000).toLocaleDateString(lang === 'en' ? 'en-GB' : 'uk-UA');
   render(`
@@ -794,7 +806,7 @@ function bans(cid) {
 }
 async function unban(cid, id) {
   try { bansState.data = await call('/api/bans?id=' + cid + '&q=' + encodeURIComponent(bansState.q || ''), { unban: id }); haptic('success'); }
-  catch (err) { haptic('error'); toast('⚠️ ' + errorText(err), true); if (err.data && err.data.bans) bansState.data = err.data; }
+  catch (err) { if (lostGroup(err)) return; haptic('error'); toast('⚠️ ' + errorText(err), true); if (err.data && err.data.bans) bansState.data = err.data; }
   bans(cid);
 }
 
@@ -804,6 +816,7 @@ let welcomeDraft = null;   // {cid, html, buttons}: what is typed and not saved 
 const MEDIA_ICON = { photo: '🖼️', video: '🎬', animation: '🎞️', document: '📄', audio: '🎵', voice: '🎙️', sticker: '💟', video_note: '⭕' };
 function welcome(cid) {
   if (!current || current.id !== cid) return needGroup(cid);
+  if (!can('settings')) return lostGroup();
   const m = current.moderation, saved = m.welcome || { html: '', buttons: [], media: '' };
   if (!welcomeDraft || welcomeDraft.cid !== cid) welcomeDraft = { cid, html: saved.html, buttons: saved.buttons.map((b) => [...b]) };
   const d = welcomeDraft, timer = (sec) => (sec ? (sec < 3600 ? `${sec / 60} ${t('webapp.minutes_short')}` : `${sec / 3600} ${t('webapp.hour_short')}`) : t('webapp.never'));
@@ -847,6 +860,7 @@ async function saveWelcome(cid) {
 }
 function reactions(cid) {
   if (!current || current.id !== cid) return needGroup(cid);
+  if (!can('settings')) return lostGroup();
   const shown = current.settings.reactions, choices = [...current.palette, ...shown.filter((e) => !current.palette.includes(e))];
   render(`<h2 style="margin-top:4px">😀 ${t('webapp.reactions_under_videos')}</h2>
     <div class="card">${preview()}<div class="emojis">${choices.map((e) => `<button class="${shown.includes(e) ? 'on' : ''}" onclick="pickEmoji('${esc(e)}')">${esc(e)}</button>`).join('')}</div></div>
