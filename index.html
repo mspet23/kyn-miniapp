@@ -275,8 +275,34 @@ function show() {
   const [screen, arg] = stack[stack.length - 1];
   if (tg && tg.BackButton) { stack.length > 1 ? tg.BackButton.show() : tg.BackButton.hide(); }
   SCREENS[screen](arg);
+  savePlace();
 }
 if (tg && tg.BackButton) tg.BackButton.onClick(back);
+// Where the user was (the screens and the scroll), so a closed and reopened Mini App comes back there.
+const PLACE_KEY = 'kyn_place', PLACE_DAYS = 7;
+function savePlace() {
+  try { localStorage.setItem(PLACE_KEY, JSON.stringify({ at: Date.now(), stack, y: Math.round(window.scrollY) })); } catch (e) {}
+}
+function savedPlace() {
+  try {
+    const place = JSON.parse(localStorage.getItem(PLACE_KEY) || 'null');
+    if (!place || !Array.isArray(place.stack) || !place.stack.length || Date.now() - place.at > PLACE_DAYS * 86400000) return null;
+    const ok = place.stack.every((item) => Array.isArray(item) && SCREENS[item[0]] && item[0] !== 'outside'
+      && (item[1] === undefined || item[1] === null || Number.isInteger(item[1])));
+    return ok ? place : null;
+  } catch (e) { return null; }
+}
+let placeTimer = 0;
+window.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 250); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace(); });
+window.addEventListener('pagehide', savePlace);
+// A group screen opened without its data (restored after the Mini App was closed): load it, then draw it.
+async function needGroup(cid) {
+  render(loading(t('webapp.loading')));
+  try { current = await call('/api/group?id=' + cid); } catch (err) { return go('group', cid, true); }
+  if (current.id !== cid) return go('group', current.id, true);
+  show();
+}
 
 // ── API ──
 async function call(path, body) {
@@ -681,7 +707,7 @@ function logEvent(name, input) {
   change({log_events: [...events]}, input, 'moderation');
 }
 function moderation(cid) {
-  if (!current || current.id !== cid) return go('group', cid, true);
+  if (!current || current.id !== cid) return needGroup(cid);
   const m = current.moderation, s = current.settings, filters = FILTERS();
   const onCount = filters.filter(([k]) => m[k]).length;
   render(`
@@ -753,7 +779,7 @@ async function loadBans(cid, q) {
   if (screen === 'bans') bans(cid);
 }
 function bans(cid) {
-  if (!current || current.id !== cid) return go('group', cid, true);
+  if (!current || current.id !== cid) return needGroup(cid);
   if (!bansState || bansState.cid !== cid) { render(loading(t('webapp.loading'))); loadBans(cid, ''); return; }
   const d = bansState.data, date = (ts) => new Date(ts * 1000).toLocaleDateString(lang === 'en' ? 'en-GB' : 'uk-UA');
   render(`
@@ -777,7 +803,7 @@ async function unban(cid, id) {
 let welcomeDraft = null;   // {cid, html, buttons}: what is typed and not saved yet (a redraw keeps it)
 const MEDIA_ICON = { photo: '🖼️', video: '🎬', animation: '🎞️', document: '📄', audio: '🎵', voice: '🎙️', sticker: '💟', video_note: '⭕' };
 function welcome(cid) {
-  if (!current || current.id !== cid) return go('group', cid, true);
+  if (!current || current.id !== cid) return needGroup(cid);
   const m = current.moderation, saved = m.welcome || { html: '', buttons: [], media: '' };
   if (!welcomeDraft || welcomeDraft.cid !== cid) welcomeDraft = { cid, html: saved.html, buttons: saved.buttons.map((b) => [...b]) };
   const d = welcomeDraft, timer = (sec) => (sec ? (sec < 3600 ? `${sec / 60} ${t('webapp.minutes_short')}` : `${sec / 3600} ${t('webapp.hour_short')}`) : t('webapp.never'));
@@ -820,7 +846,7 @@ async function saveWelcome(cid) {
   if (await change({ welcome_text: { html: d.html, buttons: d.buttons } }, null, 'moderation')) { welcomeDraft = null; redraw = true; show(); redraw = false; }
 }
 function reactions(cid) {
-  if (!current || current.id !== cid) return go('group', cid, true);
+  if (!current || current.id !== cid) return needGroup(cid);
   const shown = current.settings.reactions, choices = [...current.palette, ...shown.filter((e) => !current.palette.includes(e))];
   render(`<h2 style="margin-top:4px">😀 ${t('webapp.reactions_under_videos')}</h2>
     <div class="card">${preview()}<div class="emojis">${choices.map((e) => `<button class="${shown.includes(e) ? 'on' : ''}" onclick="pickEmoji('${esc(e)}')">${esc(e)}</button>`).join('')}</div></div>
@@ -844,11 +870,18 @@ const SCREENS = { home, docs, groups, group, reactions, moderation, welcome, ban
 // Opened from a group's button («startapp=g<id>»): that group's settings at once.
 const start = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('open') || '').replace(/_[a-z]{2,3}$/, '');
 stack.push([inTelegram ? 'home' : 'outside']);
+const place = inTelegram && !start ? savedPlace() : null;   // a button that opens a screen wins over the saved place
 if (!inTelegram) { /* nothing else outside Telegram */ }
 else if (/^g\d+$/.test(start) && inTelegram && API) { stack.push(['group', -Number(start.slice(1))]); }
 else if (start === 'docs') stack.push(['docs']);
 else if (start === 'groups' && inTelegram && API) stack.push(['groups']);
-loadTexts().then(show);
+else if (place && (API || place.stack.every(([screen]) => ['home', 'docs', 'nosettings'].includes(screen)))) {
+  stack.length = 0; stack.push(...place.stack);
+}
+loadTexts().then(() => {
+  show();
+  if (place && place.y) [150, 600, 1500].forEach((ms) => setTimeout(() => { if (window.scrollY < 10) window.scrollTo(0, place.y); }, ms));
+});
 </script>
 </body>
 </html>
