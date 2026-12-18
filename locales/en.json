@@ -169,7 +169,7 @@
  "webapp.no_groups_yet_add_bot": "No groups yet. Add the bot to a group where you are an admin and send <code>/groupbot</code> there.",
  "webapp.media_from_links": "Media from links",
  "webapp.bot_downloads_videos_from_links": "The bot downloads videos from links by itself",
- "webapp.music_shazam_and_track_links": "/music, Shazam and track links",
+ "webapp.music_shazam_and_track_links": "Shazam, track links, sound of photo posts",
  "webapp.memes_and_gifs": "Memes and GIFs",
  "webapp.quotes": "Quotes",
  "webapp.delete_links": "Delete links",

@@ -169,7 +169,7 @@
  "webapp.no_groups_yet_add_bot": "Груп поки немає. Додайте бота в групу, де Ви адмін, і напишіть там <code>/groupbot</code>.",
  "webapp.media_from_links": "Медіа з посилань",
  "webapp.bot_downloads_videos_from_links": "Бот сам завантажує відео за посиланнями",
- "webapp.music_shazam_and_track_links": "/music, Shazam і посилання на треки",
+ "webapp.music_shazam_and_track_links": "Shazam, посилання на треки, звук фото-постів",
  "webapp.memes_and_gifs": "Меми й GIF",
  "webapp.quotes": "Цитати",
  "webapp.delete_links": "Видаляти посилання",
