@@ -293,5 +293,6 @@
  "webapp.appeals_to_log": "У лог-канал",
  "webapp.appeals_to_admin": "Адміну, що забанив",
  "webapp.only_admins_who_may_ban": "Розбанити може адмін з правом блокувати учасників.",
- "webapp.give_bot_ban_right": "Дайте боту право блокувати учасників."
+ "webapp.give_bot_ban_right": "Дайте боту право блокувати учасників.",
+ "webapp.speech_standard": "Літературна"
 }
