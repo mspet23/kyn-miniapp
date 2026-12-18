@@ -279,5 +279,19 @@
  "webapp.lang_short": "BY",
  "webapp.lang_name": "Беларуская",
  "webapp.group_language": "🌐 Мова бота ў групе",
- "webapp.group_language_note": "На гэтай мове бот піша ў групе. Тое ж самае — <code>/lang</code> у групе."
+ "webapp.group_language_note": "На гэтай мове бот піша ў групе. Тое ж самае — <code>/lang</code> у групе.",
+ "webapp.banned_members": "Заблакаваныя",
+ "webapp.banned_members_hint": "Хто ў бане, за што і калі — разбан адной кнопкай",
+ "webapp.search_by_name": "Пошук па імені",
+ "webapp.unban": "Разбаніць",
+ "webapp.no_banned": "Заблакаваных няма.",
+ "webapp.no_reason": "без прычыны",
+ "webapp.until_date": "да {date}",
+ "webapp.appeal_pending": "чакае скаргі",
+ "webapp.appeals": "Скаргі на бан",
+ "webapp.appeals_hint": "Заблакаваны атрымлівае ў ЛП прычыну і можа адзін раз напісаць, чаму бан варта зняць",
+ "webapp.appeals_to_log": "У лог-канал",
+ "webapp.appeals_to_admin": "Адміну, які забаніў",
+ "webapp.only_admins_who_may_ban": "Разбаніць можа адмін з правам блакаваць удзельнікаў.",
+ "webapp.give_bot_ban_right": "Дайце боту права блакаваць удзельнікаў."
 }

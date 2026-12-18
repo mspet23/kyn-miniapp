@@ -279,5 +279,19 @@
  "webapp.lang_short": "UA",
  "webapp.lang_name": "Українська",
  "webapp.group_language": "🌐 Мова бота в групі",
- "webapp.group_language_note": "Цією мовою бот пише в групі. Те саме — <code>/lang</code> у групі."
+ "webapp.group_language_note": "Цією мовою бот пише в групі. Те саме — <code>/lang</code> у групі.",
+ "webapp.banned_members": "Заблоковані",
+ "webapp.banned_members_hint": "Хто в бані, за що і коли — розбан однією кнопкою",
+ "webapp.search_by_name": "Пошук за іменем",
+ "webapp.unban": "Розбанити",
+ "webapp.no_banned": "Заблокованих немає.",
+ "webapp.no_reason": "без причини",
+ "webapp.until_date": "до {date}",
+ "webapp.appeal_pending": "чекає оскарження",
+ "webapp.appeals": "Оскарження банів",
+ "webapp.appeals_hint": "Заблокований отримує в ЛС причину і може один раз написати, чому бан варто зняти",
+ "webapp.appeals_to_log": "У лог-канал",
+ "webapp.appeals_to_admin": "Адміну, що забанив",
+ "webapp.only_admins_who_may_ban": "Розбанити може адмін з правом блокувати учасників.",
+ "webapp.give_bot_ban_right": "Дайте боту право блокувати учасників."
 }

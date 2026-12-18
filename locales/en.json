@@ -279,5 +279,19 @@
  "webapp.lang_short": "EN",
  "webapp.lang_name": "English",
  "webapp.group_language": "🌐 The bot's language in the group",
- "webapp.group_language_note": "The bot writes in the group in this language. The same is <code>/lang</code> in the group."
+ "webapp.group_language_note": "The bot writes in the group in this language. The same is <code>/lang</code> in the group.",
+ "webapp.banned_members": "Banned",
+ "webapp.banned_members_hint": "Who is banned, why and when — unban in one tap",
+ "webapp.search_by_name": "Search by name",
+ "webapp.unban": "Unban",
+ "webapp.no_banned": "Nobody is banned.",
+ "webapp.no_reason": "no reason",
+ "webapp.until_date": "until {date}",
+ "webapp.appeal_pending": "appeal waiting",
+ "webapp.appeals": "Ban appeals",
+ "webapp.appeals_hint": "A banned member gets the reason in private and may write once why the ban should be lifted",
+ "webapp.appeals_to_log": "To the log channel",
+ "webapp.appeals_to_admin": "To the admin who banned",
+ "webapp.only_admins_who_may_ban": "Only an admin who may ban members can unban.",
+ "webapp.give_bot_ban_right": "Give the bot the right to ban members."
 }

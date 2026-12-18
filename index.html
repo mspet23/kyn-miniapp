@@ -298,6 +298,8 @@ const ERRORS = {
   bad_reactions: () => t('webapp.at_most_4_ordinary_emoji'),
   needs_delete_right: () => t('webapp.moderation_is_changed_by_admin'),
   bot_needs_delete_right: () => t('webapp.give_bot_delete_messages_right'),
+  needs_ban_right: () => t('webapp.only_admins_who_may_ban'),
+  bot_needs_ban_right: () => t('webapp.give_bot_ban_right'),
   no_welcome: () => t('webapp.save_welcome_first_welcome_in'),
   bad_html: () => t('webapp.welcome_bad_html'),
   bad_button: () => t('webapp.welcome_bad_button'),
@@ -732,9 +734,42 @@ function moderation(cid) {
         <button class="chip ${c.anywhere ? 'on' : ''}" onclick="customFlag('${esc(c.name)}', 'anywhere', ${!c.anywhere})">🔎</button>
         <button class="chip" onclick="customFlag('${esc(c.name)}', 'delete', true)">🗑️</button></div>`).join('')}
     </div>
+    <h2>🚫 ${t('webapp.banned_members')}</h2>
+    <div class="card"><button class="row" onclick="bansState = null; go('bans', ${cid})"><span class="ico">🚫</span><span class="txt">${t('webapp.banned_members')}<small>${t('webapp.banned_members_hint')}</small></span><span class="chev">›</span></button></div>
+    <div style="margin-top:10px">${mcard(20, '✍️', t('webapp.appeals'), t('webapp.appeals_hint'), modSwitch('appeals', m.appeals, true))}</div>
+    ${m.appeals ? `<div class="card seg" style="margin-top:6px">${[['log', t('webapp.appeals_to_log')], ['admin', t('webapp.appeals_to_admin')]].map(([v, label]) =>
+      `<button class="${(m.appeals_to || 'log') === v ? 'on' : ''}" onclick="change({appeals_to: '${v}'}, null, 'moderation')">${label}</button>`).join('')}</div>` : ''}
     <h2>${t('webapp.log_channel')}</h2>
     ${logCard(m)}
     <p class="note">${t('webapp.moderation_is_changed_by_admin_2')}</p>`);
+}
+
+// ── Banned members: by name, the reason and the dates, unban in one tap (the ID is never needed) ──
+let bansState = null;   // {cid, q, data | error}
+async function loadBans(cid, q) {
+  try { bansState = { cid, q, data: await call('/api/bans?id=' + cid + '&q=' + encodeURIComponent(q || '')) }; }
+  catch (err) { bansState = { cid, q, error: errorText(err) }; }
+  const [screen] = stack[stack.length - 1];
+  if (screen === 'bans') bans(cid);
+}
+function bans(cid) {
+  if (!current || current.id !== cid) return go('group', cid, true);
+  if (!bansState || bansState.cid !== cid) { render(loading(t('webapp.loading'))); loadBans(cid, ''); return; }
+  const d = bansState.data, date = (ts) => new Date(ts * 1000).toLocaleDateString(lang === 'en' ? 'en-GB' : 'uk-UA');
+  render(`
+    <header>${avatarHtml(current.id, current.title, true)}<div><h1>🚫 ${t('webapp.banned_members')}</h1><p>${esc(current.title)}</p></div></header>
+    <div class="card pad"><form class="addword" style="padding:0" onsubmit="loadBans(${cid}, this.q.value); return false">
+      <input name="q" maxlength="64" value="${esc(bansState.q || '')}" placeholder="${t('webapp.search_by_name')}" autocomplete="off"><button class="chip on">🔎</button></form></div>
+    ${bansState.error ? `<div class="card pad">${esc(bansState.error)}</div>`
+      : !d.bans.length ? `<div class="card pad muted">${t('webapp.no_banned')}</div>`
+      : `<div class="card">${d.bans.map((b) => `<div class="row"><span class="ico">🚫</span><span class="txt">${esc(b.name)}${b.username && b.name !== '@' + b.username ? ` <span class="muted">@${esc(b.username)}</span>` : ''}
+          <small>${b.reason ? esc(b.reason) : t('webapp.no_reason')} · ${date(b.banned_at)}${b.until ? ' · ' + t('webapp.until_date', { date: date(b.until) }) : ''}${b.appeal === 'pending' ? ' · ✍️ ' + t('webapp.appeal_pending') : ''}</small></span>
+          <button class="chip" onclick="unban(${cid}, ${b.id})">${t('webapp.unban')}</button></div>`).join('')}</div>`}`);
+}
+async function unban(cid, id) {
+  try { bansState.data = await call('/api/bans?id=' + cid + '&q=' + encodeURIComponent(bansState.q || ''), { unban: id }); haptic('success'); }
+  catch (err) { haptic('error'); toast('⚠️ ' + errorText(err), true); if (err.data && err.data.bans) bansState.data = err.data; }
+  bans(cid);
 }
 
 // ── Reactions ──
@@ -805,7 +840,7 @@ function outside() {
   render(`<div class="center"><div class="logo-big">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div><h2>KYN Media</h2><p>${t('webapp.only_in_telegram')}</p>
     <a class="btn" style="max-width:280px;margin:18px auto 0" href="https://t.me/${esc(CFG.bot)}">${t('webapp.open_bot_in_telegram', { BOT: '@' + esc(CFG.bot) })}</a></div>`);
 }
-const SCREENS = { home, docs, groups, group, reactions, moderation, welcome, nosettings, outside };
+const SCREENS = { home, docs, groups, group, reactions, moderation, welcome, bans, nosettings, outside };
 // Opened from a group's button («startapp=g<id>»): that group's settings at once.
 const start = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('open') || '').replace(/_[a-z]{2,3}$/, '');
 stack.push([inTelegram ? 'home' : 'outside']);
