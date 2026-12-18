@@ -88,13 +88,13 @@
   .seg button { border: 0; border-radius: 12px; padding: 10px; background: var(--soft); cursor: pointer; font-size: 14.5px; font-weight: 500; }
   .seg button.on { background: var(--accent); color: var(--on-accent); }
   .seg.langs { grid-template-columns: repeat(3, 1fr); }
-  .seg.langs button { padding: 9px 4px; }
+  .seg.langs button { padding: 9px 4px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg.langs .flag { width: 20px; height: 20px; flex: none; }
+  .seg.langs.small .flag { width: 16px; height: 16px; }
   .seg.langs.small { padding-top: 0; }
   .seg.langs.small button { padding: 6px 4px; font-size: 13px; background: none; border: 1px solid var(--soft); }
   .seg.langs.small button.on { background: var(--soft); color: inherit; }
-  @font-face { font-family: 'Twemoji Country Flags'; unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
-    src: url('https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1/dist/TwemojiCountryFlags.woff2') format('woff2'); font-display: swap; }
-  .emoji { font-family: 'Twemoji Country Flags', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+
 
   .emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 12px 16px 16px; }
   .emojis button { border: 0; border-radius: 12px; height: 46px; font-size: 22px; background: var(--soft); cursor: pointer; }
@@ -378,17 +378,16 @@ function home() {
 // Flags drawn as pictures (an emoji flag shows as two letters on Windows): the Hutsul and the Zakarpattia flags for the two speeches of Ukrainian.
 const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png', zak: 'flags/zak.png' };
 const DIALECTS = { hts: 'uk', zak: 'uk' };   // shown under Ukrainian, never as languages of their own
-const LANG_EMOJI = { en: '🇬🇧', uk: '🇺🇦', be: '🤍❤️🤍' };   // real emoji (a flag font draws them on Windows too)
-// The group's language: one row of languages; the speeches of Ukrainian only once Ukrainian is chosen, small, under it.
+// The group's language: one row of languages with their flags; the speeches of Ukrainian only once Ukrainian is chosen, small, under it.
 function groupLanguage(L) {
   const top = DIALECTS[L.current] || L.current;
   const main = L.available.filter((code) => !DIALECTS[code]);
   const speeches = L.available.filter((code) => DIALECTS[code] === top);
   const button = (code, on, label) => `<button class="${on ? 'on' : ''}" onclick="change({lang: '${esc(code)}'})">${label}</button>`;
   return `<div class="card"><div class="seg langs">${main.map((code) => button(code, top === code,
-      `${LANG_EMOJI[code] ? `<span class="emoji">${LANG_EMOJI[code]}</span> ` : ''}${esc(langText(code, 'webapp.lang_name'))}`)).join('')}</div>
+      `${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>`)).join('')}</div>
     ${speeches.length ? `<div class="seg langs small">${[top, ...speeches].map((code) => button(code, L.current === code,
-      esc(code === top ? t('webapp.speech_standard') : langText(code, 'webapp.lang_name').replace(/\s+говірка$/, '')))).join('')}</div>` : ''}</div>`;
+      `${flag(code)}<span>${esc(code === top ? t('webapp.speech_standard') : langText(code, 'webapp.lang_name').replace(/\s+говірка$/, ''))}</span>`)).join('')}</div>` : ''}</div>`;
 }
 const flag = (code) => (FLAGS[code] ? `<img class="flag" alt="${esc(code)}" src="${FLAGS[code]}">` : `<b>${esc(langText(code, 'webapp.lang_short'))}</b>`);
 function toggleLangMenu(close) { const menu = document.getElementById('langmenu'); if (menu) menu.classList.toggle('open', close ? false : undefined); }
