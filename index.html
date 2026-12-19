@@ -82,11 +82,6 @@
     .langmenu button { min-height: 48px; font-size: 16px; }
     .langshade.open { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
   }
-  .card:not(.speech-open) > .seg.speeches { display: none; }
-  .seg.langs.toggle-row { padding-top: 0; padding-bottom: 6px; margin-top: -8px; }
-  .seg.langs .speech-toggle { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 2px 6px; border: 0; background: none; color: var(--hint); font-size: 11.5px; opacity: .6; cursor: pointer; }
-  .speech-toggle .caret { transition: transform .15s; }
-  .speech-open .speech-toggle .caret { transform: rotate(180deg); }
 
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tile { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; border: 0; text-align: left; cursor: pointer; border-radius: 20px; padding: 14px; min-height: 112px; display: flex; flex-direction: column;
@@ -120,13 +115,6 @@
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 16px 14px; }
   .seg button { border: 0; border-radius: 12px; padding: 10px; background: var(--soft); cursor: pointer; font-size: 14.5px; font-weight: 500; }
   .seg button.on { background: var(--accent); color: var(--on-accent); }
-  .seg.langs { grid-template-columns: repeat(3, 1fr); }
-  .seg.langs button { padding: 9px 4px; display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .seg.langs .flag { width: 20px; height: 20px; flex: none; }
-  .seg.langs.small .flag { width: 16px; height: 16px; }
-  .seg.langs.small { padding-top: 0; gap: 4px; }
-  .seg.langs.small button { padding: 6px 4px; font-size: 13px; background: none; border: 1px solid var(--soft); }
-  .seg.langs.small button.on { background: var(--soft); color: inherit; }
 
 
   .emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 12px 16px 16px; }
@@ -455,45 +443,52 @@ function home() {
 // Flags drawn as pictures (an emoji flag shows as two letters on Windows): the Hutsul and the Zakarpattia flags for the two speeches of Ukrainian.
 const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png', zak: 'flags/zak.png' };
 const DIALECTS = { hts: 'uk', zak: 'uk' };   // shown under Ukrainian, never as languages of their own
-// The group's language: one row of languages with their flags; once Ukrainian is chosen, a quiet «Говірки ▾» under it unfolds its speeches.
-// The header's language menu: one flat list, the languages, then a thin line, «ГОВІРКИ» and Ukrainian's speeches.
+// The language lists (the header's menu and a group's language): the languages, then a thin line, «ГОВІРКИ»
+// and Ukrainian's speeches by their own short names; the chosen one highlighted, with a tick on the right.
 const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function langMenu() {
-  const item = (code) => `<button role="menuitemradio" aria-checked="${code === lang}" class="${code === lang ? 'on' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name').replace(/\s+говірка$/, ''))}</span>${code === lang ? TICK : ''}</button>`;
-  const speeches = LANGS.filter((code) => DIALECTS[code]);
-  return `<div class="sheet-head">${esc(t('webapp.language'))}</div>${LANGS.filter((code) => !DIALECTS[code]).map(item).join('')}
-    ${speeches.length ? `<div class="langsep">${esc(t('webapp.speeches'))}</div>${speeches.map(item).join('')}` : ''}`;
+function langList(codes, chosen, pick) {
+  const item = (code) => `<button role="menuitemradio" aria-checked="${code === chosen}" class="${code === chosen ? 'on' : ''}" onclick="${pick}('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name').replace(/\s+говірка$/, ''))}</span>${code === chosen ? TICK : ''}</button>`;
+  const speeches = codes.filter((code) => DIALECTS[code]);
+  return codes.filter((code) => !DIALECTS[code]).map(item).join('')
+    + (speeches.length ? `<div class="langsep">${esc(t('webapp.speeches'))}</div>${speeches.map(item).join('')}` : '');
 }
+function langMenu() { return `<div class="sheet-head">${esc(t('webapp.language'))}</div>${langList(LANGS, lang, 'switchLang')}`; }
+// A group's language: one row with the flag and the name; the same menu as the header's opens from it.
 function groupLanguage(L) {
-  const main = L.available.filter((code) => !DIALECTS[code]);
-  const parent = DIALECTS[L.current] || Object.values(DIALECTS).find((code) => L.available.includes(code));
-  const top = DIALECTS[L.current] || L.current;
-  const speeches = top === parent ? L.available.filter((code) => DIALECTS[code] === parent) : [];   // only once Ukrainian is chosen
-  const button = (code, on, label, style = '') => `<button class="${on ? 'on' : ''}"${style} onclick="change({lang: '${esc(code)}'})">${label}</button>`;
-  const column = ` style="grid-column: ${main.indexOf(parent) + 1}"`;   // the speeches stand in Ukrainian's column, under it
-  return `<div class="card${DIALECTS[L.current] ? ' speech-open' : ''}"><div class="seg langs">${main.map((code) => button(code, top === code,
-      `${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>`)).join('')}</div>
-    ${speeches.length ? `<div class="seg langs toggle-row"><button class="speech-toggle"${column} onclick="this.closest('.card').classList.toggle('speech-open')">${esc(t('webapp.speeches'))}<span class="caret">▾</span></button></div>` : ''}
-    ${speeches.length ? `<div class="seg langs small speeches">${[parent, ...speeches].map((code) => button(code, L.current === code,
-      `${flag(code)}<span>${esc(code === parent ? t('webapp.speech_standard') : langText(code, 'webapp.lang_name').replace(/\s+говірка$/, ''))}</span>`, column)).join('')}</div>` : ''}</div>`;
+  return `<div class="card"><button class="row" id="group-lang" aria-haspopup="menu" onclick="toggleLangMenu(false, true)"><span class="ico">${flag(L.current)}</span>
+    <span class="txt">${esc(langText(L.current, 'webapp.lang_name'))}</span><span class="chev">›</span></button></div>`;
+}
+function groupLangMenu() {
+  const L = current.language;
+  return `<div class="sheet-head">${esc(t('webapp.group_language'))}</div>${langList(L.available, L.current, 'pickGroupLang')}`;
+}
+function pickGroupLang(code) {
+  toggleLangMenu(true);
+  if (current && current.language && current.language.current !== code) change({ lang: code });
 }
 const flag = (code) => (FLAGS[code] ? `<img class="flag" alt="${esc(code)}" src="${FLAGS[code]}">` : `<b>${esc(langText(code, 'webapp.lang_short'))}</b>`);
-function toggleLangMenu(close) {
-  const menu = document.getElementById('langmenu'), shade = document.getElementById('langshade'), button = document.querySelector('header .lang');
+function toggleLangMenu(close, forGroup) {
+  const menu = document.getElementById('langmenu'), shade = document.getElementById('langshade');
+  const button = document.querySelector(forGroup ? '#group-lang' : 'header .lang');
   const open = !close && !menu.classList.contains('open');
   if (open) {
-    menu.innerHTML = langMenu();
-    if (button) { const r = button.getBoundingClientRect(); menu.style.setProperty('--top', Math.round(r.bottom + 8) + 'px'); menu.style.setProperty('--right', Math.round(innerWidth - r.right) + 'px'); }
+    menu.innerHTML = forGroup ? groupLangMenu() : langMenu();
+    if (button) {   // under its button; above it when there is no room below
+      const r = button.getBoundingClientRect(), h = menu.offsetHeight, above = r.bottom + 8 + h > innerHeight && r.top - 8 - h > 0;
+      menu.style.setProperty('--top', Math.round(above ? r.top - 8 - h : r.bottom + 8) + 'px');
+      menu.style.setProperty('--right', Math.round(innerWidth - r.right) + 'px');
+      menu.style.transformOrigin = above ? 'bottom right' : '';
+    }
     impact();
   }
   menu.classList.toggle('open', open); shade.classList.toggle('open', open);
 }
-document.addEventListener('click', (e) => { if (!e.target.closest('#langmenu, header .lang')) toggleLangMenu(true); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#langmenu, header .lang, #group-lang')) toggleLangMenu(true); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleLangMenu(true); });
 window.addEventListener('scroll', () => { if (!matchMedia('(max-width: 520px)').matches) toggleLangMenu(true); }, { passive: true });   // a popover does not float away from its flag
 // A light tap under the finger for every button, chip, switch and language.
 document.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('#langmenu, .switch, .seg button, header .lang')) return;   // choices are a selection (haptic()), the flag taps when the menu opens
+  if (e.target.closest('#langmenu, .switch, .seg button, header .lang, #group-lang')) return;   // choices are a selection (haptic()), the flag taps when the menu opens
   if (e.target.closest('button, a, summary')) impact();
 }, { passive: true });
 function switchLang(code) {
