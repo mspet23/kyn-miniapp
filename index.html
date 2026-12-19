@@ -387,7 +387,7 @@ function home() {
 // Flags drawn as pictures (an emoji flag shows as two letters on Windows): the Hutsul and the Zakarpattia flags for the two speeches of Ukrainian.
 const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png', zak: 'flags/zak.png' };
 const DIALECTS = { hts: 'uk', zak: 'uk' };   // shown under Ukrainian, never as languages of their own
-// The group's language: one row of languages with their flags; a quiet «Говірки ▾» right under Ukrainian unfolds its speeches.
+// The group's language: one row of languages with their flags; once Ukrainian is chosen, a quiet «Говірки ▾» under it unfolds its speeches.
 // The header's language menu: a language with speeches has «▾» beside it that unfolds them (open by itself
 // when a speech is the current language); the menu stays open while folding.
 function langMenu() {
@@ -402,8 +402,8 @@ function langMenu() {
 function groupLanguage(L) {
   const main = L.available.filter((code) => !DIALECTS[code]);
   const parent = DIALECTS[L.current] || Object.values(DIALECTS).find((code) => L.available.includes(code));
-  const speeches = L.available.filter((code) => DIALECTS[code] === parent);
   const top = DIALECTS[L.current] || L.current;
+  const speeches = top === parent ? L.available.filter((code) => DIALECTS[code] === parent) : [];   // only once Ukrainian is chosen
   const button = (code, on, label, style = '') => `<button class="${on ? 'on' : ''}"${style} onclick="change({lang: '${esc(code)}'})">${label}</button>`;
   const column = ` style="grid-column: ${main.indexOf(parent) + 1}"`;   // the speeches stand in Ukrainian's column, under it
   return `<div class="card${DIALECTS[L.current] ? ' speech-open' : ''}"><div class="seg langs">${main.map((code) => button(code, top === code,
