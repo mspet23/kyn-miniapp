@@ -294,5 +294,6 @@
  "webapp.appeals_to_admin": "Адмінові, що забанив",
  "webapp.only_admins_who_may_ban": "Пустити назад може лиш адмін, що може банити.",
  "webapp.give_bot_ban_right": "Дайте ботові право банити.",
- "webapp.speech_standard": "Літературна"
+ "webapp.speech_standard": "Літературна",
+ "webapp.speeches": "Говірки"
 }
