@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KYN Media</title>
-<meta name="description" content="KYN Media bot: how to use it, and group settings.">
+<title>KYN</title>
+<meta name="description" content="KYN bot: how to use it, and group settings.">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="config.js"></script>
 <style>
@@ -32,9 +32,22 @@
   [hidden] { display: none !important; }
   button { font: inherit; color: inherit; }
   :is(button, a, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .screen { animation: in .26s cubic-bezier(.22, 1, .36, 1); }
-  @keyframes in { from { opacity: 0; transform: translateY(10px); } }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  /* Motion: only transform and opacity move (the GPU composites them), nothing that lays the page out again */
+  .screen { animation: in .19s cubic-bezier(.22, 1, .36, 1); }
+  .screen.back { animation-name: in-back; }
+  .swap { animation: swap .15s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateX(12px); } }
+  @keyframes in-back { from { opacity: 0; transform: translateX(-12px); } }
+  @keyframes swap { from { opacity: .45; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  /* The first rows of a list come in one after another; the rest at once */
+  :is(.screen .list, #home-groups) > .row:nth-child(-n+6) { animation: rise .22s cubic-bezier(.22, 1, .36, 1) backwards; }
+  :is(.screen .list, #home-groups) > .row:nth-child(2) { animation-delay: 28ms; }
+  :is(.screen .list, #home-groups) > .row:nth-child(3) { animation-delay: 56ms; }
+  :is(.screen .list, #home-groups) > .row:nth-child(4) { animation-delay: 84ms; }
+  :is(.screen .list, #home-groups) > .row:nth-child(5) { animation-delay: 112ms; }
+  :is(.screen .list, #home-groups) > .row:nth-child(6) { animation-delay: 140ms; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; transition-delay: 0s !important; } }
 
   header { display: flex; align-items: center; gap: 12px; padding: 6px 2px 18px; }
   header .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -45,24 +58,35 @@
   header { position: relative; }
   header .lang { margin-left: auto; border: 0; background: var(--soft); border-radius: 999px; padding: 5px 9px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; color: inherit; }
   .flag { width: 28px; height: 28px; object-fit: contain; display: block; }
-  .langmenu { position: absolute; right: 0; top: 58px; z-index: 5; background: var(--card, #1c1c1e); border: 1px solid var(--soft); border-radius: 16px; padding: 6px; min-width: 190px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
-    transform-origin: top right; opacity: 0; transform: translateY(-6px) scale(.98); visibility: hidden; pointer-events: none;
-    transition: opacity .16s cubic-bezier(.16, 1, .3, 1), transform .16s cubic-bezier(.16, 1, .3, 1), visibility 0s .16s; }
+  /* The language menu: a popover under the flag; on a phone a sheet from the bottom over a soft shade */
+  .langmenu { position: fixed; z-index: 30; top: var(--top, 64px); right: var(--right, 16px); width: 232px; max-width: calc(100vw - 24px); box-sizing: border-box;
+    background: var(--card, #1c1c1e); border: 1px solid var(--soft); border-radius: 16px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    transform-origin: top right; opacity: 0; transform: translateY(-6px) scale(.96); visibility: hidden; pointer-events: none;
+    transition: opacity .17s cubic-bezier(.22, 1, .36, 1), transform .17s cubic-bezier(.22, 1, .36, 1), visibility 0s .17s; }
   .langmenu.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
-  .langmenu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: inherit; padding: 8px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; text-align: left; }
-  .langmenu button.on, .langmenu button:hover { background: var(--soft); }
-  .langmenu .tick { margin-left: auto; }
-  .langmenu button.sub { padding-left: 26px; font-size: 14px; }
-  .langmenu .langrow { display: flex; gap: 4px; }
-  .langmenu .langrow > button:first-child { flex: 1; }
-  .langmenu .langrow .more { width: 30px; flex: none; justify-content: center; padding: 8px 0; color: var(--hint); font-size: 11px; opacity: .55; transition: transform .15s; }
-  .langmenu.speech-open .langrow .more { transform: rotate(180deg); }
-  .langmenu:not(.speech-open) .speeches, .card:not(.speech-open) > .seg.speeches { display: none; }
+  .langmenu .sheet-head { display: none; }
+  .langmenu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; border: 0; background: none; color: inherit; padding: 6px 10px; border-radius: 11px; font-size: 15px; cursor: pointer; text-align: left; }
+  .langmenu button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+  @media (hover: hover) { .langmenu button:not(.on):hover { background: var(--soft); } }
+  .langmenu .flag { width: 24px; height: 24px; }
+  .langmenu .tick { margin-left: auto; width: 18px; height: 18px; flex: none; color: var(--accent); animation: pop .14s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } }
+  .langmenu .langsep { margin: 6px 10px 2px; padding-top: 8px; border-top: 1px solid var(--soft); color: var(--hint); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .langshade { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.4); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease-out, visibility 0s .2s; }
+  @media (max-width: 520px) {
+    .langmenu { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-width: none; border-radius: 20px 20px 0 0; border-width: 1px 0 0;
+      padding: 6px 10px calc(14px + env(safe-area-inset-bottom)); transform: translateY(100%); transition-duration: .24s; transition-delay: 0s, 0s, .24s; }
+    .langmenu.open { transform: none; }
+    .langmenu .sheet-head { display: block; text-align: center; padding: 2px 0 8px; font-weight: 600; font-size: 15px; }
+    .langmenu .sheet-head::before { content: ''; display: block; width: 36px; height: 4px; margin: 2px auto 10px; border-radius: 2px; background: var(--soft); }
+    .langmenu button { min-height: 48px; font-size: 16px; }
+    .langshade.open { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+  }
+  .card:not(.speech-open) > .seg.speeches { display: none; }
   .seg.langs.toggle-row { padding-top: 0; padding-bottom: 6px; margin-top: -8px; }
   .seg.langs .speech-toggle { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 2px 6px; border: 0; background: none; color: var(--hint); font-size: 11.5px; opacity: .6; cursor: pointer; }
   .speech-toggle .caret { transition: transform .15s; }
   .speech-open .speech-toggle .caret { transform: rotate(180deg); }
-  .langmenu button.sub::before { content: '↳'; opacity: .5; margin-right: -4px; }
 
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tile { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; border: 0; text-align: left; cursor: pointer; border-radius: 20px; padding: 14px; min-height: 112px; display: flex; flex-direction: column;
@@ -156,8 +180,8 @@
   @media (min-width: 600px) { .docnav { flex-wrap: wrap; overflow: visible; cursor: auto; -webkit-mask-image: none; mask-image: none; } }
   .docnav a { flex: none; padding: 6px 11px; border-radius: 99px; background: var(--card); color: var(--text); text-decoration: none; font-size: 14px; white-space: nowrap; }
   /* Press feedback: only transform and opacity move, so it stays on the GPU */
-  :is(.tile, .row, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang, .langmenu button, .switch) { transition: transform .12s ease-out, opacity .12s ease-out; }
-  :is(.tile, .row, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang, .langmenu button, .switch):active { transform: scale(.97); }
+  :is(.tile, .row, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang, .langmenu button, .switch) { transition: transform .1s ease-out, opacity .1s ease-out; }
+  :is(.tile, .row, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang, .langmenu button, .switch):active { transform: scale(.975); }
   @media (hover: hover) { :is(.tile, .btn, .chip, .seg button, .emojis button, .docnav a, header .lang):hover { opacity: .85; } }
   .doc.fade { animation: fade .15s ease-out; }
   @keyframes fade { from { opacity: 0; } }
@@ -201,6 +225,8 @@
 <body>
 <main id="app"><div class="center"><div class="spinner"></div></div></main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="langshade" class="langshade" onclick="toggleLangMenu(true)"></div>
+<div id="langmenu" class="langmenu" role="menu"></div>
 
 <script>
 'use strict';
@@ -248,15 +274,41 @@ function toast(text, error) {
   el.textContent = text; el.className = 'show' + (error ? ' error' : '');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.className = error ? 'error' : ''; }, error ? 4200 : 2200);
 }
+function impact() { try { tg && tg.HapticFeedback && typeof tg.HapticFeedback.impactOccurred === 'function' && tg.HapticFeedback.impactOccurred('light'); } catch (e) {} }
 function haptic(kind) { try { tg && tg.HapticFeedback && (kind === 'error' ? tg.HapticFeedback.notificationOccurred('error') : tg.HapticFeedback.selectionChanged()); } catch (e) {} }
 const loading = (text) => `<div class="center"><div class="spinner"></div>${esc(text)}</div>`;
 let redraw = false;
 function render(html) {
-  const y = window.scrollY;
-  root.innerHTML = (redraw ? '<div>' : '<div class="screen">') + html + '</div>';
-  window.scrollTo(0, redraw ? y : 0);
+  const y = window.scrollY, placeholder = html.includes('class="spinner');
+  root.innerHTML = (redraw ? '<div>' : swapping ? '<div class="swap">' : `<div class="screen${goingBack ? ' back' : ''}">`) + html + '</div>';
+  if (pendingY === null) placeAt(redraw ? y : window.scrollY);
+  else {   // a screen just opened: its own remembered place, before the first frame is painted
+    placeAt(pendingY);
+    pendingTill = placeholder ? Infinity : Date.now() + 6000;   // a loader is not the content yet: keep the place waiting
+    if (!placeholder && Math.abs(window.scrollY - pendingY) < 2) pendingY = null;   // reached at once
+    else if (!placeholder) { requestAnimationFrame(settle); setTimeout(settle, 6100); }
+  }
   loadAvatars();
 }
+
+// ── Scroll memory: every screen (and every group's screen) keeps its own place ──
+const scrolls = {};          // 'home', 'docs', 'group:-100…', 'bans:-100…' → scrollTop
+let viewKey = null;          // the screen on display
+let pendingY = null, pendingTill = 0;   // a place still to reach once the screen's content is there
+let goingBack = false, swapping = false, touched = false;
+const keyOf = ([screen, arg]) => (arg === undefined || arg === null ? screen : screen + ':' + arg);
+function placeAt(y) { try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); } }
+function rememberScroll() { if (viewKey && pendingY === null) scrolls[viewKey] = Math.round(window.scrollY); }
+// Lists that come later (groups, banned members, avatars) make the page taller: keep reaching for the place
+// until it is there, the user takes over or the content has settled (shorter content: the browser cuts it).
+function settle() {
+  if (pendingY === null) return;
+  placeAt(pendingY);
+  if (Math.abs(window.scrollY - pendingY) < 2 || Date.now() > pendingTill) pendingY = null;
+}
+if (window.ResizeObserver) new ResizeObserver(settle).observe(root);
+window.addEventListener('resize', settle);
+['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, () => { pendingY = null; touched = true; }, { passive: true }));
 
 // ── Group avatars: the photo from the bot, or a coloured circle with the title's initials ──
 function initials(title) {
@@ -286,13 +338,19 @@ function loadAvatars() {
 // ── Navigation: one screen at a time, Telegram's Back button goes up ──
 const stack = [];
 function go(screen, arg, replace) {
+  // The screen already on display tapped again: smoothly up to its top
+  if (!replace && keyOf([screen, arg]) === viewKey) { pendingY = null; window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   if (replace && stack.length) stack[stack.length - 1] = [screen, arg]; else stack.push([screen, arg]);
   show();
 }
-function back() { if (stack.length > 1) { stack.pop(); show(); } }
+function back() { if (stack.length > 1) { stack.pop(); goingBack = true; show(); goingBack = false; } }
 function show() {
   const [screen, arg] = stack[stack.length - 1];
   if (tg && tg.BackButton) { stack.length > 1 ? tg.BackButton.show() : tg.BackButton.hide(); }
+  toggleLangMenu(true);
+  rememberScroll();   // the screen being left keeps its place
+  viewKey = keyOf(stack[stack.length - 1]);
+  if (pendingY === null || !redraw) pendingY = redraw ? null : (scrolls[viewKey] || 0);
   SCREENS[screen](arg);
   savePlace();
 }
@@ -300,7 +358,10 @@ if (tg && tg.BackButton) tg.BackButton.onClick(back);
 // Where the user was (the screens and the scroll), so a closed and reopened Mini App comes back there.
 const PLACE_KEY = 'kyn_place', PLACE_DAYS = 7;
 function savePlace() {
-  try { localStorage.setItem(PLACE_KEY, JSON.stringify({ at: Date.now(), stack, y: Math.round(window.scrollY) })); } catch (e) {}
+  rememberScroll();
+  const keys = Object.keys(scrolls);
+  keys.slice(0, Math.max(0, keys.length - 60)).forEach((key) => delete scrolls[key]);   // the oldest go first
+  try { localStorage.setItem(PLACE_KEY, JSON.stringify({ at: Date.now(), stack, scrolls })); } catch (e) {}
 }
 function savedPlace() {
   try {
@@ -308,11 +369,16 @@ function savedPlace() {
     if (!place || !Array.isArray(place.stack) || !place.stack.length || Date.now() - place.at > PLACE_DAYS * 86400000) return null;
     const ok = place.stack.every((item) => Array.isArray(item) && SCREENS[item[0]] && item[0] !== 'outside'
       && (item[1] === undefined || item[1] === null || Number.isInteger(item[1])));
-    return ok ? place : null;
+    if (!ok) return null;
+    const saved = place.scrolls && typeof place.scrolls === 'object' ? place.scrolls : {};
+    place.scrolls = {};
+    for (const [key, y] of Object.entries(saved)) if (/^[a-z]+(:-?\d+)?$/.test(key) && Number.isFinite(y) && y > 0) place.scrolls[key] = Math.round(y);
+    if (place.y > 0 && !Object.keys(place.scrolls).length) place.scrolls[keyOf(place.stack[place.stack.length - 1])] = Math.round(place.y);   // the older format
+    return place;
   } catch (e) { return null; }
 }
 let placeTimer = 0;
-window.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 250); }, { passive: true });
+window.addEventListener('scroll', () => { rememberScroll(); clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 250); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace(); });
 window.addEventListener('pagehide', savePlace);
 // No longer an admin there (rights taken away, removed from the group, the group is gone): back to the
@@ -320,6 +386,9 @@ window.addEventListener('pagehide', savePlace);
 function lostGroup(err, always) {
   if (err && !always && !['not_admin', 'bad_group', 'no_right'].includes(err.message)) return false;
   current = null; bansState = null;
+  const gone = stack.map(([, arg]) => arg).filter(Number.isInteger);   // that group's screens forget their places
+  Object.keys(scrolls).forEach((key) => { if (gone.some((id) => key.endsWith(':' + id))) delete scrolls[key]; });
+  viewKey = null; pendingY = null;
   stack.length = 0; stack.push(['home']); show();
   return true;
 }
@@ -369,9 +438,8 @@ function home() {
   render(`
     <header>
       <div class="logo">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div>
-      <div><h1>KYN Media</h1><p>${esc(BOT)}</p></div>
-      <button class="lang" onclick="toggleLangMenu()" aria-label="${esc(t('webapp.language'))}">${flag(lang)}<span>▾</span></button>
-      <div class="langmenu${DIALECTS[lang] ? ' speech-open' : ''}" id="langmenu">${langMenu()}</div>
+      <div><h1>KYN</h1><p>${esc(BOT)}</p></div>
+      <button class="lang" onclick="toggleLangMenu()" aria-label="${esc(t('webapp.language'))}" aria-haspopup="menu">${flag(lang)}<span>▾</span></button>
     </header>
     <div class="tiles">
       <button class="tile" style="--hue:212" onclick="go('docs')"><span class="big">📖</span><b>${t('webapp.how_to_use')}</b><small>${t('webapp.every_feature_and_command')}</small></button>
@@ -388,16 +456,13 @@ function home() {
 const FLAGS = { en: 'flags/en.png', uk: 'flags/uk.png', be: 'flags/be.png', hts: 'flags/hts.png', zak: 'flags/zak.png' };
 const DIALECTS = { hts: 'uk', zak: 'uk' };   // shown under Ukrainian, never as languages of their own
 // The group's language: one row of languages with their flags; once Ukrainian is chosen, a quiet «Говірки ▾» under it unfolds its speeches.
-// The header's language menu: a language with speeches has «▾» beside it that unfolds them (open by itself
-// when a speech is the current language); the menu stays open while folding.
+// The header's language menu: one flat list, the languages, then a thin line, «ГОВІРКИ» and Ukrainian's speeches.
+const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function langMenu() {
-  const item = (code) => `<button class="${code === lang ? 'on' : ''}${DIALECTS[code] ? ' sub' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name'))}</span>${code === lang ? '<span class="tick">✓</span>' : ''}</button>`;
-  return LANGS.filter((code) => !DIALECTS[code]).map((code) => {
-    const speeches = LANGS.filter((c) => DIALECTS[c] === code);
-    if (!speeches.length) return item(code);
-    return `<div class="langrow">${item(code)}<button class="more" aria-label="${esc(t('webapp.speeches'))}" onclick="event.stopPropagation(); this.closest('.langmenu').classList.toggle('speech-open')">▾</button></div>
-      <div class="speeches">${speeches.map(item).join('')}</div>`;
-  }).join('');
+  const item = (code) => `<button role="menuitemradio" aria-checked="${code === lang}" class="${code === lang ? 'on' : ''}" onclick="switchLang('${esc(code)}')">${flag(code)}<span>${esc(langText(code, 'webapp.lang_name').replace(/\s+говірка$/, ''))}</span>${code === lang ? TICK : ''}</button>`;
+  const speeches = LANGS.filter((code) => DIALECTS[code]);
+  return `<div class="sheet-head">${esc(t('webapp.language'))}</div>${LANGS.filter((code) => !DIALECTS[code]).map(item).join('')}
+    ${speeches.length ? `<div class="langsep">${esc(t('webapp.speeches'))}</div>${speeches.map(item).join('')}` : ''}`;
 }
 function groupLanguage(L) {
   const main = L.available.filter((code) => !DIALECTS[code]);
@@ -413,13 +478,31 @@ function groupLanguage(L) {
       `${flag(code)}<span>${esc(code === parent ? t('webapp.speech_standard') : langText(code, 'webapp.lang_name').replace(/\s+говірка$/, ''))}</span>`, column)).join('')}</div>` : ''}</div>`;
 }
 const flag = (code) => (FLAGS[code] ? `<img class="flag" alt="${esc(code)}" src="${FLAGS[code]}">` : `<b>${esc(langText(code, 'webapp.lang_short'))}</b>`);
-function toggleLangMenu(close) { const menu = document.getElementById('langmenu'); if (menu) menu.classList.toggle('open', close ? false : undefined); }
+function toggleLangMenu(close) {
+  const menu = document.getElementById('langmenu'), shade = document.getElementById('langshade'), button = document.querySelector('header .lang');
+  const open = !close && !menu.classList.contains('open');
+  if (open) {
+    menu.innerHTML = langMenu();
+    if (button) { const r = button.getBoundingClientRect(); menu.style.setProperty('--top', Math.round(r.bottom + 8) + 'px'); menu.style.setProperty('--right', Math.round(innerWidth - r.right) + 'px'); }
+    impact();
+  }
+  menu.classList.toggle('open', open); shade.classList.toggle('open', open);
+}
 document.addEventListener('click', (e) => { if (!e.target.closest('#langmenu, header .lang')) toggleLangMenu(true); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleLangMenu(true); });
+window.addEventListener('scroll', () => { if (!matchMedia('(max-width: 520px)').matches) toggleLangMenu(true); }, { passive: true });   // a popover does not float away from its flag
 // A light tap under the finger for every button, chip, switch and language.
 document.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button, a, .switch, summary')) { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (err) {} }
+  if (e.target.closest('#langmenu, .switch, .seg button, header .lang')) return;   // choices are a selection (haptic()), the flag taps when the menu opens
+  if (e.target.closest('button, a, summary')) impact();
 }, { passive: true });
-function switchLang(code) { lang = LANGS.includes(code) ? code : nextLang(); store.set('kyn-lang', lang); document.documentElement.lang = lang; show(); }
+function switchLang(code) {
+  const changed = code !== lang;
+  lang = LANGS.includes(code) ? code : nextLang(); store.set('kyn-lang', lang); document.documentElement.lang = lang;
+  toggleLangMenu(true);
+  if (!changed) return;
+  haptic(); swapping = true; show(); swapping = false;   // a short crossfade, the translation does not flash
+}
 function openTg(url) { if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return false; } return true; }
 
 // ── Docs ──
@@ -593,7 +676,7 @@ async function groups() {
   const list = data.groups || [];
   myGroups = list;
   render(`<h2 style="margin-top:4px">⚙️ ${t('webapp.my_groups')}</h2>
-    ${list.length ? `<div class="card">${list.map(groupRow).join('')}</div>
+    ${list.length ? `<div class="card list">${list.map(groupRow).join('')}</div>
       <p class="note">${t('webapp.groups_where_you_are_admin_2')}</p>`
     : `<div class="card pad">${t('webapp.no_groups_yet_add_bot')}</div>`}`);
 }
@@ -845,7 +928,7 @@ function bans(cid) {
       <input name="q" maxlength="64" value="${esc(bansState.q || '')}" placeholder="${t('webapp.search_by_name')}" autocomplete="off"><button class="chip on">🔎</button></form></div>
     ${bansState.error ? `<div class="card pad">${esc(bansState.error)}</div>`
       : !d.bans.length ? `<div class="card pad muted">${t('webapp.no_banned')}</div>`
-      : `<div class="card">${d.bans.map((b) => `<div class="row"><span class="ico">🚫</span><span class="txt">${esc(b.name)}${b.username && b.name !== '@' + b.username ? ` <span class="muted">@${esc(b.username)}</span>` : ''}
+      : `<div class="card list">${d.bans.map((b) => `<div class="row"><span class="ico">🚫</span><span class="txt">${esc(b.name)}${b.username && b.name !== '@' + b.username ? ` <span class="muted">@${esc(b.username)}</span>` : ''}
           <small>${b.reason ? esc(b.reason) : t('webapp.no_reason')} · ${date(b.banned_at)}${b.until ? ' · ' + t('webapp.until_date', { date: date(b.until) }) : ''}${b.appeal === 'pending' ? ' · ✍️ ' + t('webapp.appeal_pending') : ''}</small></span>
           <button class="chip" onclick="unban(${cid}, ${b.id})">${t('webapp.unban')}</button></div>`).join('')}</div>`}`);
 }
@@ -922,14 +1005,15 @@ function pickEmoji(emoji) {
 
 // Opened in an ordinary browser (no signed launch data): only a way into Telegram.
 function outside() {
-  render(`<div class="center"><div class="logo-big">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div><h2>KYN Media</h2><p>${t('webapp.only_in_telegram')}</p>
+  render(`<div class="center"><div class="logo-big">${API ? `<img alt="" src="${API}/api/bot/avatar" onerror="this.replaceWith('⬇️')">` : '⬇️'}</div><h2>KYN</h2><p>${t('webapp.only_in_telegram')}</p>
     <a class="btn" style="max-width:280px;margin:18px auto 0" href="https://t.me/${esc(CFG.bot)}">${t('webapp.open_bot_in_telegram', { BOT: '@' + esc(CFG.bot) })}</a></div>`);
 }
 const SCREENS = { home, docs, groups, group, reactions, moderation, welcome, bans, nosettings, outside };
 // Opened from a group's button («startapp=g<id>»): that group's settings at once.
 const start = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('open') || '').replace(/_[a-z]{2,3}$/, '');
 stack.push([inTelegram ? 'home' : 'outside']);
-const place = inTelegram && !start ? savedPlace() : null;   // a button that opens a screen wins over the saved place
+const saved = inTelegram ? savedPlace() : null;
+const place = start ? null : saved;   // a button that opens a screen wins over the saved place
 if (!inTelegram) { /* nothing else outside Telegram */ }
 else if (/^g\d+$/.test(start) && inTelegram && API) { stack.push(['group', -Number(start.slice(1))]); }
 else if (start === 'docs') stack.push(['docs']);
@@ -937,9 +1021,13 @@ else if (start === 'groups' && inTelegram && API) stack.push(['groups']);
 else if (place && (API || place.stack.every(([screen]) => ['home', 'docs', 'nosettings'].includes(screen)))) {
   stack.length = 0; stack.push(...place.stack);
 }
+if (saved) Object.assign(scrolls, saved.scrolls);   // every screen's place; one opened by a button starts at its top
+if (start) delete scrolls[keyOf(stack[stack.length - 1])];
 loadTexts().then(() => {
   show();
-  if (place && place.y) [150, 600, 1500].forEach((ms) => setTimeout(() => { if (window.scrollY < 10) window.scrollTo(0, place.y); }, ms));
+  // Telegram may still be growing its window: the remembered place is reached again once it has
+  const want = scrolls[viewKey], first = viewKey;
+  if (want) [150, 600, 1500].forEach((ms) => setTimeout(() => { if (!touched && viewKey === first && window.scrollY < 10) placeAt(want); }, ms));
 });
 </script>
 </body>
