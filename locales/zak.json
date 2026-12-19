@@ -295,5 +295,7 @@
  "webapp.only_admins_who_may_ban": "Розбанити може адмін з правом блокувати учасників.",
  "webapp.give_bot_ban_right": "Дайте боту право блокувати учасників.",
  "webapp.speech_standard": "Літературна",
- "webapp.speeches": "Говірки"
+ "webapp.speeches": "Говірки",
+ "webapp.desc_no_links": "Без посилань і @згадок",
+ "webapp.desc_no_links_hint": "Прибирати URL та @username з опису"
 }

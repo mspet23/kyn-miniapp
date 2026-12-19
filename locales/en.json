@@ -295,5 +295,7 @@
  "webapp.only_admins_who_may_ban": "Only an admin who may ban members can unban.",
  "webapp.give_bot_ban_right": "Give the bot the right to ban members.",
  "webapp.speech_standard": "Standard",
- "webapp.speeches": "Dialects"
+ "webapp.speeches": "Dialects",
+ "webapp.desc_no_links": "No links or @mentions",
+ "webapp.desc_no_links_hint": "Strip URLs and @usernames from description"
 }

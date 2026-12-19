@@ -295,5 +295,7 @@
  "webapp.only_admins_who_may_ban": "Разбаніць можа адмін з правам блакаваць удзельнікаў.",
  "webapp.give_bot_ban_right": "Дайце боту права блакаваць удзельнікаў.",
  "webapp.speech_standard": "Літаратурная",
- "webapp.speeches": "Гаворкі"
+ "webapp.speeches": "Гаворкі",
+ "webapp.desc_no_links": "Без спасылак і @згадак",
+ "webapp.desc_no_links_hint": "Прыбіраць URL і @username з апісання"
 }
